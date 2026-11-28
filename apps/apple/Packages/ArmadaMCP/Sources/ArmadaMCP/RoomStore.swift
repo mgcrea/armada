@@ -5,12 +5,16 @@ public struct RoomOpen: Sendable, Equatable {
   public var name: String
   public var question: String
   public var seats: [RoomNamedSeat]
+  public var mode: RoomMode
   public var now: Date
 
-  public init(name: String, question: String, seats: [RoomNamedSeat], now: Date) {
+  public init(
+    name: String, question: String, seats: [RoomNamedSeat], mode: RoomMode = .open, now: Date
+  ) {
     self.name = name
     self.question = question
     self.seats = seats
+    self.mode = mode
     self.now = now
   }
 }
@@ -19,12 +23,13 @@ public struct RoomPosting: Sendable, Equatable {
   public var room: String
   public var seat: String
   public var text: String
-  public var kind: RoomKind
+  /// Nil when the caller left it out: see `Room.append`.
+  public var kind: RoomKind?
   public var replyTo: String?
   public var now: Date
 
   public init(
-    room: String, seat: String, text: String, kind: RoomKind, replyTo: String?, now: Date
+    room: String, seat: String, text: String, kind: RoomKind?, replyTo: String?, now: Date
   ) {
     self.room = room
     self.seat = seat
@@ -62,11 +67,16 @@ public struct RoomValue: Sendable, Equatable {
   public var becameAllDone: Bool
   /// True only when `close` is asked of a room that was already closed.
   public var wasAlreadyClosed: Bool
+  /// True only on the post whose review completed an independent review and revealed it.
+  public var becameRevealed: Bool
 
-  public init(room: Room, becameAllDone: Bool, wasAlreadyClosed: Bool = false) {
+  public init(
+    room: Room, becameAllDone: Bool, wasAlreadyClosed: Bool = false, becameRevealed: Bool = false
+  ) {
     self.room = room
     self.becameAllDone = becameAllDone
     self.wasAlreadyClosed = wasAlreadyClosed
+    self.becameRevealed = becameRevealed
   }
 }
 
@@ -140,7 +150,8 @@ public actor RoomDirectory: RoomStore {
     prune(now: request.now)
     didPrune = true
     switch Room.opened(
-      name: request.name, question: request.question, seats: request.seats, now: request.now)
+      name: request.name, question: request.question, seats: request.seats, mode: request.mode,
+      now: request.now)
     {
     case .failure(let refusal):
       return .refused(refusal.message)
@@ -169,13 +180,16 @@ public actor RoomDirectory: RoomStore {
       return .refused(RoomRules.unknown(request.room))
     case .room(var room):
       let wasDone = room.allDone
+      let wasRevealed = room.revealed
       if let refusal = room.append(
         seat: request.seat, text: request.text, kind: request.kind, replyTo: request.replyTo,
         at: request.now)
       {
         return .refused(refusal)
       }
-      return write(room, becameAllDone: !wasDone && room.allDone)
+      return write(
+        room, becameAllDone: !wasDone && room.allDone,
+        becameRevealed: !wasRevealed && room.revealed)
     }
   }
 
@@ -317,7 +331,7 @@ public actor RoomDirectory: RoomStore {
         continue
       }
       let filename = url.deletingPathExtension().lastPathComponent
-      guard room.version == RoomRules.version, room.name == filename, closedAt < cutoff else {
+      guard Self.readable(room.version), room.name == filename, closedAt < cutoff else {
         continue
       }
       try? FileManager.default.removeItem(at: url)
@@ -326,7 +340,7 @@ public actor RoomDirectory: RoomStore {
 
   private func openCount() -> Int {
     jsonFiles().reduce(0) { count, url in
-      guard let room = decode(url), room.version == RoomRules.version, room.closedAt == nil else {
+      guard let room = decode(url), Self.readable(room.version), room.closedAt == nil else {
         return count
       }
       return count + 1
@@ -354,12 +368,17 @@ public actor RoomDirectory: RoomStore {
     if let version = Self.version(of: data), version > RoomRules.version {
       return .unreadable(RoomRules.newer(name))
     }
-    if let room = decode(data), room.version == RoomRules.version, room.name == name {
+    if let room = decode(data), Self.readable(room.version), room.name == name {
       return .room(room)
     }
     if moveAside(url, name: name, now: now) { return .absent }
     blocked.insert(name)
     return .unreadable(RoomRules.unreadable(name))
+  }
+
+  /// Version 1 is an open room as 1.19 wrote it; version 2 adds independent reviews.
+  private static func readable(_ version: Int) -> Bool {
+    (1...RoomRules.version).contains(version)
   }
 
   private static func version(of data: Data) -> Int? {
@@ -378,10 +397,13 @@ public actor RoomDirectory: RoomStore {
     }
   }
 
-  private func write(_ room: Room, becameAllDone: Bool) -> RoomOutcome {
+  private func write(
+    _ room: Room, becameAllDone: Bool, becameRevealed: Bool = false
+  ) -> RoomOutcome {
     do {
       try save(room)
-      return .ok(RoomValue(room: room, becameAllDone: becameAllDone))
+      return .ok(
+        RoomValue(room: room, becameAllDone: becameAllDone, becameRevealed: becameRevealed))
     } catch {
       return .refused("Armada could not write rooms/\(room.name).json.")
     }

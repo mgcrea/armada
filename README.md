@@ -143,7 +143,8 @@ change and remove Codex automations by writing the Codex app's own `automation.t
 Codex then runs, and Armada posts a notification each time. `armada_room_open`,
 `armada_room_post` and `armada_room_round` keep that shared log and nudge its seats; a round
 reaches them only while Deliver messages is also on, and it sends one fixed sentence, never a
-post. None of them can change what a running
+post. A room opened as an independent review holds each seat's one review until every seat has
+submitted, then shows them together under neutral labels. None of them can change what a running
 session does, and the supervisor is not pre-allowed to start or close a session or save a schedule.
 The supervisor itself is an ordinary `claude` on your own plan: its connection details go on its command
 line and in a file beside its startup script, nothing is added to your Claude configuration, and it

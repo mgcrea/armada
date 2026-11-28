@@ -299,6 +299,13 @@ What stands in front of it:
   sender as `armada_send_message`, naming the room and the round, never a post. A round sentence
   that contained a post body would be in scope. Voice may call `armada_room_read` and is denied
   the three write tools by name.
+- **Independent reviews are not blind.** A room opened with `mode: independent` keeps each
+  seat's review out of the log until every seat has submitted or the room is closed, and leaves
+  vendors and session ids out of every room answer after the open. That protects reviewers from
+  anchoring on each other, not authorship from a determined caller. Every agent holds the same
+  token, so a reviewer can still find another's session with `armada_get_fleet` and read its
+  review before the reveal with `armada_read_transcript`. A held review reaching another seat
+  through the room tools, by a read, a post's answer, a cursor or a wait, would be in scope.
 
 Not built from the earlier design: agent-to-agent messaging, a per-pair policy, and an audit log
 of message contents. The unified log records each tool call's name and outcome, never its

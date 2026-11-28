@@ -1067,6 +1067,12 @@ public enum Tools {
           if seat.projectPath != nil {
             return .failure("Seat \(seatName) has already been started.")
           }
+          if value.room.isIndependent, vendor != nil {
+            // Any answer that compared the two would tell the caller the seat's vendor.
+            return .failure(
+              "Seat \(seatName) is in an independent review, which set its vendor when it "
+                + "opened. Leave vendor out.")
+          }
           if let vendor, vendor != seat.vendor {
             return .failure("Seat \(seatName) is a \(seat.vendor) seat, not \(vendor).")
           }

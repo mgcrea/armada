@@ -128,7 +128,7 @@ struct RoomDirectoryTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let file = directory.appending(path: "login.json")
-    let newer = Data(#"{"version": 2, "name": "login", "shape": "unknown"}"#.utf8)
+    let newer = Data(#"{"version": 3, "name": "login", "shape": "unknown"}"#.utf8)
     try newer.write(to: file)
     let store = RoomDirectory(root: directory)
     #expect(await store.room("login") == .refused(RoomRules.newer("login")))

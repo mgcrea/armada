@@ -8,6 +8,18 @@ Releases are tagged `app-v<version>` the way the sibling repos are,
 with `app-v1.19.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
 
+## [Unreleased]
+
+### Added
+
+- **Independent reviews in investigation rooms.** An agent can open a room with
+  `mode: independent`: Armada names the seats reviewer-a onwards, in a random order, and each
+  seat submits one review of up to 12,000 characters. No review is shown until every reviewer has
+  submitted, so the first one in cannot anchor the rest. Armada then shows them all at once and
+  posts a notification. Closing the room early shows the reviews already in. After the open, room
+  answers leave out which vendor and session sits in each seat. Armada's other tools can still
+  show a reviewer's session, which is why it is called independent, not blind.
+
 ## [1.19.0] - 2026-11-28
 
 **Grok Build setup and faster agent room launches.** Connect Grok Build from Armada’s MCP Server settings and launch a whole investigation room in background terminal windows.

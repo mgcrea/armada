@@ -5,7 +5,8 @@ import Foundation
 ///
 /// Rooms live in Application Support, one file per room. When that folder cannot be found the
 /// tools answer that rooms are not available, the same as a server built without a store.
-/// A post that completes every seat notifies once. The tool result does not mention it.
+/// A post that completes every seat notifies once, and so does the review that completes an
+/// independent review. The tool result does not mention either.
 nonisolated struct RoomStoreBridge: RoomStore {
   private let directory: RoomDirectory
 
@@ -29,8 +30,9 @@ nonisolated struct RoomStoreBridge: RoomStore {
 
   func post(_ request: RoomPosting) async -> RoomOutcome {
     let outcome = await directory.post(request)
-    if case .ok(let value) = outcome, value.becameAllDone {
-      await RoomNotifier.post(room: value.room.name)
+    if case .ok(let value) = outcome {
+      if value.becameRevealed { await RoomNotifier.post(room: value.room.name, .revealed) }
+      if value.becameAllDone { await RoomNotifier.post(room: value.room.name, .allDone) }
     }
     return outcome
   }
