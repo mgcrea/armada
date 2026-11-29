@@ -455,7 +455,7 @@ final class VoiceController {
     guard let account = account() else { throw Problem.noAccount }
     let folder = account.folder
     let language = Self.replyLanguage
-    let canStartSessions = MCPServerController.allowsWrites
+    let canStartSessions = MCPServerController.allowsWrites && MCPServerController.drivesAgents
     let style = Self.instructions
     let effort = Self.effort
     let brief = VoiceBrief.text(

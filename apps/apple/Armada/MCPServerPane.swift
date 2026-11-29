@@ -13,9 +13,9 @@ import SwiftUI
 /// the supervisor is a launcher in the last section rather than something that runs.
 ///
 /// A grouped `Form` rather than `MCPKitUI.MCPServerPanel`, as Almanac chose. Armada's Allow writes
-/// switch governs a short, specific list — starting, resuming, closing, focusing and messaging
-/// sessions, and saving or deleting Codex schedules — and the sentence under it has to say that,
-/// which the panel's generic switch cannot. Delivering
+/// switch governs schedules and investigation rooms, and Drive other agents governs starting,
+/// resuming, closing, focusing and messaging sessions. The sentences under them have to say
+/// that, which the panel's generic switch cannot. Delivering
 /// messages has a switch of its own, because turning it on edits every account's settings.json.
 ///
 /// What is carried over word for word is the loopback sentence, which is a security surface,
@@ -25,6 +25,7 @@ struct MCPServerPane: View {
   @AppStorage(MCPServerController.enabledKey) private var enabled = false
   @AppStorage(MCPServerController.portKey) private var port = MCPServerController.defaultPort
   @AppStorage(MCPServerController.allowWritesKey) private var allowWrites = false
+  @AppStorage(MCPServerController.driveAgentsKey) private var driveAgents = true
   @AppStorage(MessageDelivery.enabledKey) private var deliverMessages = false
   @State private var delivery = MessageDelivery.shared
   @State private var controller = MCPServerController.shared
@@ -59,6 +60,7 @@ struct MCPServerPane: View {
     .navigationTitle("MCP Server")
     .onChange(of: enabled) { controller.sync() }
     .onChange(of: port) { controller.sync() }
+    .onChange(of: driveAgents) { controller.sync() }
     .newSessionFailureAlert()
     .sessionClosingAlerts()
   }
@@ -110,14 +112,21 @@ struct MCPServerPane: View {
 
   // MARK: - Access
 
-  /// What a connected agent may do. Both switches stay visible while the server is off, so the
+  /// What a connected agent may do. The switches stay visible while the server is off, so the
   /// choice can be made before anything listens.
   private var accessSection: some View {
     Section {
       Toggle(isOn: $allowWrites) {
         Text("Allow writes")
         Text(
-          "Lets a connected agent start a Claude Code, Codex or Grok Build session in one of your saved projects, in \(launcher.terminal.name), optionally with an opening message; resume a closed Claude Code or Grok Build session there; close a Claude Code session, a busy one only when it passes force; bring a session's window to the front; save or delete a Codex schedule, which Codex then runs unattended; and message a session, once delivery is on below. A session it starts asks you for every permission as usual."
+          "Lets a connected agent save or delete a Codex schedule, which Codex then runs unattended, and open, post to or round an investigation room. Starting, resuming, closing, messaging and bringing a session forward also need Drive other agents, below."
+        )
+      }
+      .disabled(!enabled)
+      Toggle(isOn: $driveAgents) {
+        Text("Drive other agents")
+        Text(
+          "Lists the tools that start or resume a session in one of your saved projects, in \(launcher.terminal.name), close a Claude Code or Antigravity session (a busy one only when it passes force), bring a session's window to the front, and message a session once delivery is on below. Turn this off when Drakar, or another app, already drives your sessions, so an agent has one way to do it. A session it starts still asks you for every permission. Needs Allow writes."
         )
       }
       .disabled(!enabled)
@@ -150,12 +159,29 @@ struct MCPServerPane: View {
     } footer: {
       // Says what the tools cannot do, because "an agent can read my sessions" is the sentence
       // someone will stop on, and the answer to "and then what" is the reassurance.
-      Text(
-        allowWrites
-          ? "An agent connected here can see sessions, projects, schedules, plan limits and the end of each transcript, and wait for a session to need you. It can also start or resume a session in a saved project, close a Claude Code session, bring a session's window forward, save or delete a Codex schedule, and message a session while delivery is on. None of these answers a permission prompt for you. A client already connected sees the change once it reconnects. The server runs only while Armada does."
-          : "Every tool is read-only. An agent connected here can see sessions, projects, schedules, plan limits and the end of each transcript; it cannot change a session, start one, change a schedule, or write to a vendor's folder. The server runs only while Armada does."
-      )
+      Text(accessFooter)
     }
+  }
+
+  /// The sentence under Access. Three states, because Drive other agents can be off while
+  /// writes stay on: schedules and rooms remain, and the session tools do not.
+  private var accessFooter: String {
+    guard allowWrites else {
+      return
+        "Every tool is read-only. An agent connected here can see sessions, projects, schedules, plan limits and the end of each transcript; it cannot change a session, start one, change a schedule, or write to a vendor's folder. The server runs only while Armada does."
+    }
+    let seen =
+      "An agent connected here can see sessions, projects, schedules, plan limits and the end of each transcript, and wait for a session to need you. "
+    let tail =
+      " None of these answers a permission prompt for you. A client already connected sees the change once it reconnects. The server runs only while Armada does."
+    if driveAgents {
+      return seen
+        + "It can also start or resume a session in a saved project, close a Claude Code session, bring a session's window forward, save or delete a Codex schedule, and message a session while delivery is on."
+        + tail
+    }
+    return seen
+      + "It can save or delete a Codex schedule, and open, post to or round an investigation room. It cannot start, resume, close, message or bring a session forward, because Drive other agents is off."
+      + tail
   }
 
   /// The kit's label, the toolbar popover's: the address, the last request, and a warning when
@@ -182,12 +208,22 @@ struct MCPServerPane: View {
     } header: {
       Text("Supervisor")
     } footer: {
-      Text(
-        controller.runningPort == nil
-          ? "Turn the server on to start a Claude Code session that can see every session on this Mac."
-          : "Opens \(launcher.terminal.name) with claude running in that folder on that account, connected to this server, and asks which sessions need you. It is an ordinary session on your own plan and appears in the list like any other. Its connection details are passed on its command line and in a file beside its startup script; nothing is added to your Claude configuration. Its read tools are pre-allowed; starting a session is not, so it asks you first."
-      )
+      Text(supervisorFooter)
     }
+  }
+
+  private var supervisorFooter: String {
+    guard controller.runningPort != nil else {
+      return
+        "Turn the server on to start a Claude Code session that can see every session on this Mac."
+    }
+    let opened =
+      "Opens \(launcher.terminal.name) with claude running in that folder on that account, connected to this server, and asks which sessions need you. It is an ordinary session on your own plan and appears in the list like any other. Its connection details are passed on its command line and in a file beside its startup script; nothing is added to your Claude configuration. Its read tools are pre-allowed"
+    if driveAgents {
+      return opened + "; starting a session is not, so it asks you first."
+    }
+    return opened
+      + ". Drive other agents is off, so it cannot start, close or message another session."
   }
 
   @ViewBuilder private var supervisorRows: some View {

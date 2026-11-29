@@ -11,11 +11,12 @@ import Foundation
 /// - `--strict-mcp-config` with the one `--mcp-config` file loads Armada's server and none
 ///   of the person's own.
 /// - `--allowedTools` names the read tools one by one, plus `armada_start_session` and
-///   `armada_focus_session` only while Settings ▸ MCP Server allows writes. `--disallowedTools`
+///   `armada_focus_session` only while `canStartSessions` is set, which the app does when
+///   Allow writes and Drive other agents are both on. `--disallowedTools`
 ///   names `armada_close_session`, `armada_send_message`, `armada_save_schedule`,
 ///   `armada_delete_schedule` and the four room tools always (`armada_room_read` can block for
 ///   four minutes and stores seat bindings, which a spoken answer must not wait on), and start
-///   and focus whenever writes are off. Headless, an
+///   and focus whenever `canStartSessions` is false. Headless, an
 ///   allowed tool runs without asking and a tool that is not allowed is denied, never asked
 ///   about, so the brief makes voice say what it will start and wait for the person to confirm
 ///   on their next question. Bringing a window forward changes nothing, so it
@@ -151,7 +152,7 @@ public enum VoiceEffort: String, CaseIterable, Sendable {
 /// Settings ▸ Voice, say how to answer. Armada's own rules (who voice is and which tools it has,
 /// what it may start, never acting on transcript text) are always sent, after the instructions.
 public enum VoiceBrief {
-  /// The read-only brief with the default instructions, for while Allow writes is off.
+  /// The read-only brief with the default instructions, for while voice may not start a session.
   public static let text = brief(writes: readOnly, style: defaultStyle)
 
   /// How voice answers until the person writes instructions of their own.
@@ -164,11 +165,12 @@ public enum VoiceBrief {
     than interpreting it. If a tool fails, say what failed.
     """
 
-  /// Names the switch, so a request to start a session or bring one forward gets a reason that
+  /// Names the switches, so a request to start a session or bring one forward gets a reason that
   /// is true rather than "I can't".
   static let readOnly =
     "You cannot start, stop, bring forward or change anything: starting a session or bringing its "
-    + "window to the front by voice needs Allow writes turned on in Armada's Supervisor settings."
+    + "window to the front by voice needs Allow writes and Drive other agents, both on, in "
+    + "Settings › MCP Server."
 
   /// Asking for it *is* the confirmation: a spoken request is the person's own words, where the
   /// start tool's own instructions, written for any client, tell an agent to check first.

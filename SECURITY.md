@@ -36,7 +36,10 @@ Three properties, each of which is checkable rather than asserted:
   in Settings ▸ MCP Server. It is swift-mcp-kit's listener, bound to `127.0.0.1` and not
   configurable to anything else, answering only a 256-bit bearer token kept in the Keychain,
   and eleven of its twenty tools are read-only. The other nine are listed and callable only while
-  Allow writes is on, which it is not by default, and none is pre-allowed. `armada_start_session`
+  Allow writes is on, which it is not by default, and none is pre-allowed. Four of those nine,
+  the ones that start, close, message or bring forward a session, are also left unregistered
+  while Drive other agents is off. That switch defaults on, so an install that has not set it
+  still lists them with Allow writes. `armada_start_session`
   opens Terminal on a fresh session in a folder you saved as a project, or resumes a session there
   that nothing has open, and that session asks you for every permission as usual.
   `armada_close_session` sends `SIGTERM` to a Claude Code session's own process, or to the `agy`
@@ -203,7 +206,7 @@ attacker-influenced text meets something that acts on it:
   as a voice conversation is active, and closes it after five idle minutes. It is started with
   no built-in tools (`--tools ""`), with Armada's MCP server and no other
   (`--strict-mcp-config`), with seven read tools allowed by name, `armada_start_session` and
-  `armada_focus_session` allowed only while Allow writes is on, `armada_close_session`,
+  `armada_focus_session` allowed only while Allow writes and Drive other agents are both on, `armada_close_session`,
   `armada_send_message`, `armada_save_schedule`, `armada_delete_schedule`, `armada_room_open`,
   `armada_room_post` and `armada_room_round` denied by name,
   without the person's user settings or hooks, and with no permission bypass;
@@ -255,10 +258,10 @@ attacker-influenced text meets something that acts on it:
   behaviour, not Armada's. The one thing such an instruction could make a supervisor do
   through Armada is start, resume, close or message a session (see Messaging below), or save or
   delete a Codex schedule, and each is fenced on Armada's side. Starting, for instance: Allow writes is off
-  by default, the supervisor is not pre-allowed the start tool so Claude Code asks you first
+  by default, Drive other agents can leave the tool unregistered even when writes are on, the supervisor is not pre-allowed the start tool so Claude Code asks you first
   with the project and message in view, and the new session asks for every permission itself.
-  Voice is the exception: its `claude` is headless, so while Allow writes is on it is allowed
-  the start tool outright, and the only confirmation is the one its brief asks it to get from
+  Voice is the exception: its `claude` is headless, so while Allow writes and Drive other agents
+  are both on it is allowed the start tool outright, and the only confirmation is the one its brief asks it to get from
   you out loud. A transcript that talked it out of that could start a session in a saved
   project. That session still opens where you can see it and asks for every permission.
 - **Other programs running as the same macOS user.** They can already read every transcript
