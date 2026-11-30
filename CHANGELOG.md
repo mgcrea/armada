@@ -5,10 +5,12 @@ Notable changes to this repository. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases are tagged `app-v<version>` the way the sibling repos are,
-with `app-v1.20.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
+with `app-v1.21.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
 
-## [Unreleased]
+## [1.21.0] - 2026-11-30
+
+**Continue on Console, and independent reviews.** Fork a Claude Code session onto your Console account when the plan runs out, and have several agents review the same work without seeing each other's reviews until all are in.
 
 ### Added
 

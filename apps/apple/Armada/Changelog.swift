@@ -212,7 +212,54 @@ nonisolated enum Changelog {
   /// literal, and this one is releases of sections of entries of strings — the
   /// exact shape that turns into a multi-second type-check with no diagnostic.
   // swift-format-ignore
-  static let releases: [Release] = [v1_20_0, v1_19_0, v1_18_0, v1_17_0, v1_16_0]
+  static let releases: [Release] = [v1_21_0, v1_20_0, v1_19_0, v1_18_0, v1_17_0]
+
+  // swift-format-ignore
+  private static let v1_21_0: Release = Release(
+    version: "1.21.0",
+    date: "2026-11-30",
+    sections: [
+      Section(
+        name: "Added",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 0,
+            headline: "Continue a Claude Code session on your Console account when the plan runs out.",
+            body: [
+              "When Claude Code has a Console sign-in saved (`claude auth login --console`), a session's right-click and details offer Continue on Console: Armada forks the conversation into a terminal with `ANTHROPIC_PROFILE` set, so the copy is billed by API usage, and the original keeps running. Back to Subscription forks it back. New Session's menu starts a session on Console too. Armada reads only the profile names and never writes a sign-in, and sessions it started on Console are marked in the list.",
+            ]),
+          Entry(
+            ordinal: 1,
+            headline: "Drive other agents, as its own switch.",
+            body: [
+              "Settings ▸ MCP Server can leave the tools that start, resume, close, message and bring forward a session off the MCP server, even with Allow writes on. Turn it off when Drakar, or another app, already drives your sessions, so an agent has one way to do it. Codex schedules and investigation rooms stay with Allow writes. The switch defaults on, so a server that already allows writes keeps those tools until you turn it off. Voice can start a session or bring one forward only while both switches are on.",
+            ]),
+          Entry(
+            ordinal: 2,
+            headline: "Independent reviews in investigation rooms.",
+            body: [
+              "An agent can open a room with `mode: independent`: Armada names the seats reviewer-a onwards, in a random order, and each seat submits one review of up to 12,000 characters. No review is shown until every reviewer has submitted, so the first one in cannot anchor the rest. Armada then shows them all at once and posts a notification. Closing the room early shows the reviews already in. After the open, room answers leave out which vendor and session sits in each seat. Armada's other tools can still show a reviewer's session, which is why it is called independent, not blind.",
+            ]),
+        ]),
+      Section(
+        name: "Fixed",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 3,
+            headline: "Configuring Codex or Grok Build no longer drops a setting you added to Armada's entry.",
+            body: [
+              "When Armada updated its block in `config.toml` (after a new token, or a new port) and the block held something it cannot write back as it was, such as a decimal timeout beside a readable setting under the same name, that value went without a word. The update is now refused by line instead.",
+            ]),
+          Entry(
+            ordinal: 4,
+            headline: "A client config holding Armada's token is never readable by another user during a write.",
+            body: [
+              "The new file used to be staged at the default mode, and a swap hands the new file the old one's mode, so a 0644 config held the new token at 0644 until a chmod after the swap. It is now staged 0600, and an existing config is made 0600 before the swap.",
+            ]),
+        ]),
+    ])
 
   // swift-format-ignore
   private static let v1_20_0: Release = Release(
@@ -344,88 +391,11 @@ nonisolated enum Changelog {
         ]),
     ])
 
-  // swift-format-ignore
-  private static let v1_16_0: Release = Release(
-    version: "1.16.0",
-    date: "2026-11-27",
-    sections: [
-      Section(
-        name: "Added",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "Antigravity CLI sessions.",
-            body: [
-              "Conversations you run with Google's Antigravity CLI (`agy`) now show in the sidebar and the menu bar beside your Claude Code, Codex and Grok Build sessions, each one working, waiting for input or ended, with its folder, model and tokens. A project can start a new `agy` session or resume an earlier one from Projects, and agents see these sessions through the MCP tools: in the fleet, in their transcripts, and when one is started, resumed, focused or closed. Armada reads no Antigravity limits yet, so there is no usage card for it.",
-            ]),
-        ]),
-      Section(
-        name: "Fixed",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 1,
-            headline: "The MCP light pulses once per request.",
-            body: [
-              "The light on the MCP toolbar button and in the menu bar panel used to pulse for a full minute after each request. With agents calling every minute or two it never stopped, and the animation kept the window redrawing in the background. It now pulses once each time a request is served.",
-            ]),
-        ]),
-    ])
-
   /// Work that is written down but not shipped.
   ///
   /// `nil` in any tagged build: CI asserts the CHANGELOG's head section is the
   /// tag's version, so there is no `[Unreleased]` left to emit by then. The
   /// pane shows it in debug builds only, where it is true of what is running.
-  // swift-format-ignore
-  private static let unreleasedRelease: Release = Release(
-    version: "Unreleased",
-    date: "",
-    sections: [
-      Section(
-        name: "Added",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "Continue a Claude Code session on your Console account when the plan runs out.",
-            body: [
-              "When Claude Code has a Console sign-in saved (`claude auth login --console`), a session's right-click and details offer Continue on Console: Armada forks the conversation into a terminal with `ANTHROPIC_PROFILE` set, so the copy is billed by API usage, and the original keeps running. Back to Subscription forks it back. New Session's menu starts a session on Console too. Armada reads only the profile names and never writes a sign-in, and sessions it started on Console are marked in the list.",
-            ]),
-          Entry(
-            ordinal: 1,
-            headline: "Drive other agents, as its own switch.",
-            body: [
-              "Settings ▸ MCP Server can leave the tools that start, resume, close, message and bring forward a session off the MCP server, even with Allow writes on. Turn it off when Drakar, or another app, already drives your sessions, so an agent has one way to do it. Codex schedules and investigation rooms stay with Allow writes. The switch defaults on, so a server that already allows writes keeps those tools until you turn it off. Voice can start a session or bring one forward only while both switches are on.",
-            ]),
-          Entry(
-            ordinal: 2,
-            headline: "Independent reviews in investigation rooms.",
-            body: [
-              "An agent can open a room with `mode: independent`: Armada names the seats reviewer-a onwards, in a random order, and each seat submits one review of up to 12,000 characters. No review is shown until every reviewer has submitted, so the first one in cannot anchor the rest. Armada then shows them all at once and posts a notification. Closing the room early shows the reviews already in. After the open, room answers leave out which vendor and session sits in each seat. Armada's other tools can still show a reviewer's session, which is why it is called independent, not blind.",
-            ]),
-        ]),
-      Section(
-        name: "Fixed",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 3,
-            headline: "Configuring Codex or Grok Build no longer drops a setting you added to Armada's entry.",
-            body: [
-              "When Armada updated its block in `config.toml` (after a new token, or a new port) and the block held something it cannot write back as it was, such as a decimal timeout beside a readable setting under the same name, that value went without a word. The update is now refused by line instead.",
-            ]),
-          Entry(
-            ordinal: 4,
-            headline: "A client config holding Armada's token is never readable by another user during a write.",
-            body: [
-              "The new file used to be staged at the default mode, and a swap hands the new file the old one's mode, so a 0644 config held the new token at 0644 until a chmod after the swap. It is now staged 0600, and an existing config is made 0600 before the swap.",
-            ]),
-        ]),
-    ])
-
-  // swift-format-ignore
-  static let unreleased: Release? = unreleasedRelease
+  static let unreleased: Release? = nil
   // </generated:changelog>
 }
