@@ -40,12 +40,17 @@ struct NewSessionToolbarItem: ToolbarContent {
 /// Code while the server is off. The item used to stay there disabled, "(needs the MCP
 /// server)", in front of everyone who runs the server for other agents or not at all; the
 /// supervisor is now offered where the server is, in Settings ▸ MCP Server.
+///
+/// **Also a split button while a Console profile exists**, whose menu starts a session billed
+/// through it. The click itself stays on the account's own sign-in: spending by API usage is
+/// always the item somebody picked, never the default.
 private struct NewSessionButton: View {
   let agent: NewSession.Agent
   let suggestion: URL?
 
   @State private var launcher = NewSessionLauncher.shared
   @State private var mcp = MCPServerController.shared
+  @State private var console = ConsoleSessions.shared
 
   var body: some View {
     control
@@ -55,13 +60,28 @@ private struct NewSessionButton: View {
 
   @ViewBuilder private var control: some View {
     // Claude only: the supervisor is a Claude Code session, and the home folder because it
-    // belongs to no one project. Settings ▸ MCP Server offers a folder picker.
-    if case .claude(let folder) = agent, mcp.runningPort != nil {
+    // belongs to no one project. Settings ▸ MCP Server offers a folder picker. A Console
+    // profile adds a folder picker billed through it (see `ClaudeBilling`).
+    if case .claude(let folder) = agent,
+      mcp.runningPort != nil || !console.profiles.isEmpty
+    {
+      let profiles = console.profiles
       Menu {
         Button("From Folder…") { chooseFolder() }
-        Button("Supervisor Session") {
-          launcher.startSupervisor(
-            on: folder, in: FileManager.default.homeDirectoryForCurrentUser)
+        ForEach(profiles, id: \.self) { profile in
+          Button(
+            profiles.count == 1
+              ? "From Folder on Console…" : "From Folder on Console (\(profile))…"
+          ) {
+            launcher.chooseFolder(
+              for: agent, near: suggestion, billing: .console(profile: profile))
+          }
+        }
+        if mcp.runningPort != nil {
+          Button("Supervisor Session") {
+            launcher.startSupervisor(
+              on: folder, in: FileManager.default.homeDirectoryForCurrentUser)
+          }
         }
       } label: {
         label

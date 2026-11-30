@@ -182,6 +182,7 @@ final class SessionWatcher {
     let scanned = SessionRegistry.scanReporting(in: folder.sessionsDir)
     let live = SessionRegistry.carried(held: byId.values.map(\.registry), scanned: scanned)
     var next: [String: Session] = [:]
+    let liveIDs = Set(live.map(\.sessionId))
 
     for registry in live {
       if let existing = byId[registry.sessionId] {
@@ -201,6 +202,13 @@ final class SessionWatcher {
         }
         next[registry.sessionId] = existing
         continue
+      }
+      // The same process under a new id, as after `/clear`: it keeps the sign-in it started
+      // with, so a Console mark follows it.
+      if let previous = byId.values.first(where: { old in
+        old.registry.pid == registry.pid && !liveIDs.contains(old.id)
+      }) {
+        ConsoleSessions.shared.carry(from: previous.id, to: registry.sessionId)
       }
       let session = Session(registry: registry)
       locateTranscript(session)

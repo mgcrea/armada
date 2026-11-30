@@ -282,6 +282,7 @@ UNIT_SRC := \
 	Armada/SkillStats.swift \
 	Armada/RecentSessions.swift \
 	Armada/SessionHistory.swift \
+	Armada/ConsoleProfiles.swift \
 	Armada/LaunchScript.swift \
 	Armada/SessionClosePolicy.swift \
 	Armada/AgentLaunchBudget.swift \

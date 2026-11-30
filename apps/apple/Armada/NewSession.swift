@@ -66,7 +66,8 @@ nonisolated enum NewSession {
   /// Armada offers is the one that cannot damage what it is watching.
   ///
   /// The id is the vendor's own: `SessionRegistry.sessionId` for Claude Code, and the
-  /// uuid from a rollout's filename for Codex. Armada never mints one.
+  /// uuid from a rollout's filename for Codex. Armada mints one only for a copy it has to
+  /// recognise later: `identified` below, and a fork's `newID`.
   ///
   /// **Two more, for agents only.** `identified` is a fresh Claude Code session under an id
   /// Armada chose, so `armada_start_session` can say what the session will be called; Claude
@@ -81,7 +82,10 @@ nonisolated enum NewSession {
   /// person's terminal on the right folder; Claude Code only.
   enum Start: Hashable, Sendable {
     case fresh
-    case fork(sessionID: String)
+    /// `newID` is the copy's id when Armada chooses it, which it does to remember a session it
+    /// put on a Console profile (see `ConsoleSessionLedger`); nil lets the CLI mint one. Claude
+    /// Code only: `--session-id` beside `--fork-session`, measured 2026-11-30 on 2.1.332.
+    case fork(sessionID: String, newID: String? = nil)
     case identified(sessionID: String)
     case resume(sessionID: String)
     case signIn
@@ -156,11 +160,15 @@ nonisolated enum NewSession {
   ///
   /// `name` is the display name a Claude Code session starts under, for a conversation that
   /// arrives from another account and should keep the name it had there. See `HandoverTarget`.
+  ///
+  /// `billing` is the sign-in a Claude Code session is billed through, when the person chose
+  /// one (see `ClaudeBilling`). Nil writes no line, and the session uses whatever the shell
+  /// left it, as every launch did before.
   @MainActor
   static func start(
     _ agent: Agent, in project: URL, terminal: TerminalApp, start: Start = .fresh,
     supervisor: Supervisor? = nil, prompt: String? = nil, name: String? = nil,
-    model: String? = nil, activates: Bool = true,
+    model: String? = nil, billing: ClaudeBilling? = nil, activates: Bool = true,
     completion: @escaping @MainActor (String) -> Void = { _ in }
   ) -> String? {
     let fileManager = FileManager.default
@@ -174,6 +182,11 @@ nonisolated enum NewSession {
 
     if supervisor != nil {
       guard case .claude = agent else { return "A supervisor session runs on Claude Code." }
+    }
+    if billing != nil {
+      guard case .claude = agent else {
+        return "Only Claude Code sessions run on a Console profile."
+      }
     }
 
     guard let binary = executable(for: agent) else {
@@ -194,7 +207,7 @@ nonisolated enum NewSession {
       script = try write(
         script: body(
           agent: agent, project: project, binary: binary, start: start, mcpConfig: mcpConfig,
-          promptFile: promptFile, name: name, model: model),
+          promptFile: promptFile, name: name, model: model, billing: billing),
         in: directory, for: project)
     } catch {
       return "Armada could not write the startup script: \(error.localizedDescription)"
@@ -240,7 +253,7 @@ nonisolated enum NewSession {
   /// it into a message.
   private static func body(
     agent: Agent, project: URL, binary: URL, start: Start, mcpConfig: URL?, promptFile: URL?,
-    name: String?, model: String? = nil
+    name: String?, model: String? = nil, billing: ClaudeBilling? = nil
   ) -> String {
     let path = project.standardizedFileURL.path(percentEncoded: false)
     let prompt = promptFile.map { LaunchScript.promptLines(file: $0.path(percentEncoded: false)) }
@@ -250,6 +263,10 @@ nonisolated enum NewSession {
       "cd \(quoted(path)) || exit 1",
     ]
     lines += accountLines(for: agent)
+    lines +=
+      billing.map {
+        LaunchScript.billingLines($0, binary: binary.path(percentEncoded: false))
+      } ?? []
     lines += prompt?.setup ?? []
     let invocation: [String]
     if case .antigravity = agent {
@@ -325,11 +342,12 @@ nonisolated enum NewSession {
           assertionFailure("Only Claude Code is signed in from Armada.")
           return []
         }()
-      case (.claude, .fork(let sessionID)):
+      case (.claude, .fork(let sessionID, let newID)):
         // `--fork-session` is only meaningful alongside `--resume` or `--continue`;
         // measured against Claude Code 2.1.269 on 2026-09-13.
         ["--resume", quoted(sessionID), "--fork-session"]
-      case (.codex, .fork(let sessionID)):
+          + (newID.map { ["--session-id", quoted($0)] } ?? [])
+      case (.codex, .fork(let sessionID, _)):
         // A top-level subcommand rather than a flag, and it takes the id positionally;
         // measured against codex-cli 0.153.4 on 2026-09-13.
         ["fork", quoted(sessionID)]
@@ -339,7 +357,7 @@ nonisolated enum NewSession {
         ["--session-id", quoted(sessionID)]
       case (.grok, .resume(let sessionID)):
         ["--resume", quoted(sessionID)]
-      case (.grok, .fork(let sessionID)):
+      case (.grok, .fork(let sessionID, _)):
         ["--resume", quoted(sessionID), "--fork-session"]
       // Unreachable: returned above.
       case (.antigravity, _):

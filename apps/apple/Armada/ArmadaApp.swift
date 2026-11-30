@@ -844,6 +844,11 @@ struct SummaryRow: View {
         Text(session.displayName)
           .font(.caption)
           .lineLimit(1)
+        if let profile = ConsoleSessions.shared.profile(for: session.id) {
+          ConsoleBillingMark(profile: profile)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
         Spacer(minLength: 0)
       }
     } accessory: {
@@ -869,6 +874,7 @@ struct SummaryRow: View {
         host: host, cwd: session.registry.cwd,
         fork: ForkAvailability.claude(session, in: account).target,
         handovers: HandoverAvailability.claude(session, in: account).targets,
+        billing: BillingSwitch.targets(session, in: account),
         session: session, account: account))
   }
 }
@@ -891,6 +897,8 @@ struct SessionRowMenu: ViewModifier {
   let fork: ForkTarget?
   /// Other Claude accounts this session can continue on. Empty for Codex and Grok rows.
   var handovers: [HandoverTarget] = []
+  /// Console profiles this session can continue on, or the way back. See `BillingSwitch`.
+  var billing: [BillingSwitchTarget] = []
   /// For the tab `FocusSession` can ask for. Codex rows have none: they never have a
   /// host either, so they never focus.
   var session: Session? = nil
@@ -899,7 +907,7 @@ struct SessionRowMenu: ViewModifier {
   var account: Account? = nil
 
   func body(content: Content) -> some View {
-    if host != nil || fork != nil || !handovers.isEmpty || account != nil {
+    if host != nil || fork != nil || !handovers.isEmpty || !billing.isEmpty || account != nil {
       content.contextMenu {
         if let host {
           Button("Focus in \(host.name)") {
@@ -920,6 +928,9 @@ struct SessionRowMenu: ViewModifier {
           }
         }
         HandoverContextItems(targets: handovers, fromMenuBar: true) {
+          MenuBarPanel.dismiss()
+        }
+        BillingSwitchContextItems(targets: billing, fromMenuBar: true) {
           MenuBarPanel.dismiss()
         }
         if let session, let account {

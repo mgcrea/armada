@@ -24,6 +24,40 @@ nonisolated enum LaunchScript {
     (["prompt=\"$(<\(quoted(file)))\"", "rm -f \(quoted(file))"], "\"$prompt\"")
   }
 
+  /// The lines that decide which sign-in a Claude Code session is billed through. See
+  /// `ClaudeBilling`.
+  ///
+  /// After the account line, so they apply to the folder that line chose, and after the
+  /// person's `.zshrc`, which has already run: `unset` is what takes a session off a profile
+  /// their shell exports. The profile name is quoted like every other value, though
+  /// `ConsoleProfiles.isValidName` already keeps it to characters that need none.
+  ///
+  /// **A Console launch checks the sign-in before it starts.** A profile that gives no
+  /// credential does not stop Claude Code: it falls back to the account's own login without a
+  /// word (measured 2026-11-30 on 2.1.332, `ANTHROPIC_PROFILE=nosuchprofile` read `claude.ai`
+  /// from `auth status`). The person picked Console because the plan was spent, and a session
+  /// that quietly runs on the plan anyway, marked Console in Armada, is the one outcome worse than
+  /// not starting. So the script asks `auth status`, local and about a fifth of a second, and
+  /// stops on anything but `oauth_token`, which is how a profile's sign-in reads.
+  static func billingLines(_ billing: ClaudeBilling, binary: String) -> [String] {
+    switch billing {
+    case .account:
+      return ["unset ANTHROPIC_PROFILE"]
+    case .console(let profile):
+      return [
+        "export ANTHROPIC_PROFILE=\(quoted(profile))",
+        "if ! \(quoted(binary)) auth status --json 2>/dev/null"
+          + " | grep -q '\"authMethod\": *\"oauth_token\"'; then",
+        "  echo \"The Console profile \(profile) gives Claude Code no sign-in, so this session would run on the plan instead. Nothing was started.\"",
+        "  echo \"Sign in to it with: claude auth login --console\"",
+        "  echo -n \"Press return to close this window… \"",
+        "  read -r",
+        "  exit 1",
+        "fi",
+      ]
+    }
+  }
+
   /// What follows the agent on the script's last line: a failure is held on screen until a
   /// keystroke, so a CLI that dies at startup leaves its message behind rather than a window
   /// that closes on it.

@@ -211,10 +211,13 @@ enum SessionResumer {
     let launcher = NewSessionLauncher.shared
     switch SessionResume.prepare(row.sessionID, preferring: row.account, now: Date()) {
     case .ready(let target):
+      // Back on the Console profile Armada started it on, if it still is signed in: a resume
+      // keeps the id, so the row would still be marked Console.
       launcher.start(
         .claude(target.account.folder),
         in: URL(filePath: target.cwd, directoryHint: .isDirectory),
-        start: .resume(sessionID: row.sessionID))
+        start: .resume(sessionID: row.sessionID),
+        billing: ConsoleSessions.shared.billingForResume(of: row.sessionID))
     case .refused(let refusal):
       launcher.failure = message(for: refusal)
     }

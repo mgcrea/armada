@@ -262,6 +262,7 @@ struct AccountPaneView: View {
               MoveContextItems(session: session, account: account)
               HandoverContextItems(
                 targets: HandoverAvailability.claude(session, in: account).targets)
+              BillingSwitchContextItems(targets: BillingSwitch.targets(session, in: account))
               Divider()
               CopySessionIDButton(id: session.id)
               ProjectContextButton(

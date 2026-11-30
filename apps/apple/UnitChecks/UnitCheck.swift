@@ -60,6 +60,7 @@ struct UnitCheck {
     recentSessions()
     sessionHistory()
     launchScript()
+    consoleProfiles()
     sessionClosePolicy()
     agentLaunchBudget()
     sessionBatch()
@@ -4065,6 +4066,129 @@ struct UnitCheck {
     expectEqual(
       "a symlink to a folder already found is not a second account",
       ClaudeConfigFolder.discoverAll(environment: [:], home: home).count, 1)
+  }
+
+  // MARK: - ConsoleProfiles
+
+  static func consoleProfiles() {
+    section("ConsoleProfiles")
+    let home = URL(filePath: "/Users/someone", directoryHint: .isDirectory)
+    expectEqual(
+      "the store is ~/.config/anthropic by default",
+      ConsoleProfiles.directory(environment: [:], home: home).path(percentEncoded: false),
+      "/Users/someone/.config/anthropic/")
+    expectEqual(
+      "and ANTHROPIC_CONFIG_DIR moves it",
+      ConsoleProfiles.directory(environment: ["ANTHROPIC_CONFIG_DIR": "/tmp/p"], home: home)
+        .path(percentEncoded: false), "/tmp/p/")
+    expectEqual(
+      "a relative one is ignored rather than read against Armada's own folder",
+      ConsoleProfiles.directory(environment: ["ANTHROPIC_CONFIG_DIR": "p"], home: home)
+        .path(percentEncoded: false), "/Users/someone/.config/anthropic/")
+
+    check("a plain name is valid", ConsoleProfiles.isValidName("work-2.api_x"))
+    check("a space is not", !ConsoleProfiles.isValidName("my work"))
+    check("nor a slash", !ConsoleProfiles.isValidName("../x"))
+    check("nor a dot alone", !ConsoleProfiles.isValidName("."))
+    check("nor an accent", !ConsoleProfiles.isValidName("équipe"))
+    check("nor nothing", !ConsoleProfiles.isValidName(""))
+
+    let store = FileManager.default.temporaryDirectory.appending(
+      path: "armada-unit-profiles-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: store) }
+    expectEqual(
+      "no store lists no profile", ConsoleProfiles.names(in: store), [String]())
+    let configs = store.appending(path: "configs", directoryHint: .isDirectory)
+    let credentials = store.appending(path: "credentials", directoryHint: .isDirectory)
+    for folder in [configs, credentials] {
+      try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    let files = [
+      "zeta.json", "default.json", "Alpha.json", "bad name.json", "notes.txt", "gone.json",
+    ]
+    for file in files {
+      FileManager.default.createFile(
+        atPath: configs.appending(path: file).path(percentEncoded: false), contents: Data("{}".utf8)
+      )
+      guard file != "gone.json" else { continue }
+      FileManager.default.createFile(
+        atPath: credentials.appending(path: file).path(percentEncoded: false),
+        contents: Data("{}".utf8))
+    }
+    expectEqual(
+      "default first, then by name, skipping what the CLI would refuse or could not sign in with",
+      ConsoleProfiles.names(in: store), ["default", "Alpha", "zeta"])
+
+    expectEqual(
+      "a Console launch exports the profile, then checks the sign-in",
+      Array(LaunchScript.billingLines(.console(profile: "default"), binary: "/x/claude").prefix(2)),
+      [
+        "export ANTHROPIC_PROFILE='default'",
+        #"if ! '/x/claude' auth status --json 2>/dev/null | grep -q '"authMethod": *"oauth_token"'; then"#,
+      ])
+    expectEqual(
+      "and the way back unsets it, over whatever the shell exported",
+      LaunchScript.billingLines(.account, binary: "/x/claude"), ["unset ANTHROPIC_PROFILE"])
+
+    // The check run under zsh, against a stub `claude` printing what `auth status` would.
+    func guarded(authMethod: String) -> (status: Int32, output: String) {
+      let stub = store.appending(path: "claude-\(authMethod)", directoryHint: .notDirectory)
+      let body = """
+        #!/bin/zsh
+        print -r -- '{
+          "loggedIn": true,
+          "authMethod": "\(authMethod)"
+        }'
+
+        """
+      FileManager.default.createFile(
+        atPath: stub.path(percentEncoded: false), contents: Data(body.utf8),
+        attributes: [.posixPermissions: 0o700])
+      let script =
+        (LaunchScript.billingLines(
+          .console(profile: "default"), binary: stub.path(percentEncoded: false))
+        + ["echo agent-ran"]).joined(separator: "\n")
+      let process = Process()
+      process.executableURL = URL(filePath: "/bin/zsh")
+      process.arguments = ["-f", "-c", script]
+      let output = Pipe()
+      process.standardOutput = output
+      process.standardError = output
+      process.standardInput = FileHandle.nullDevice
+      try? process.run()
+      process.waitUntilExit()
+      return (
+        process.terminationStatus,
+        String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+      )
+    }
+    let onProfile = guarded(authMethod: "oauth_token")
+    check(
+      "a profile that signs in starts the session",
+      onProfile.status == 0 && onProfile.output.contains("agent-ran"))
+    let fellBack = guarded(authMethod: "claude.ai")
+    expectEqual("one that fell back to the plan stops before it", fellBack.status, 1)
+    check("without starting", !fellBack.output.contains("agent-ran"))
+    check("and says why", fellBack.output.contains("no sign-in"))
+
+    let now = Date(timeIntervalSince1970: 2_000_000_000)
+    var ledger = ConsoleSessionLedger()
+    ledger.record("old", profile: "default", at: now.addingTimeInterval(-31 * 24 * 60 * 60))
+    ledger.record("new", profile: "work", at: now.addingTimeInterval(-60))
+    expectEqual("a recorded session names its profile", ledger.profile(for: "new"), "work")
+    check("pruning reports that something went", ledger.prune(now: now))
+    expectEqual("a month-old session is forgotten", ledger.profile(for: "old"), nil)
+    expectEqual("a recent one is kept", ledger.profile(for: "new"), "work")
+    check("and a second prune has nothing to do", !ledger.prune(now: now))
+    check("a process under a new id keeps its profile", ledger.carry(from: "new", to: "cleared"))
+    expectEqual("so the new id is marked", ledger.profile(for: "cleared"), "work")
+    check("an unmarked id carries nothing", !ledger.carry(from: "nobody", to: "other"))
+    ledger.forget("cleared")
+    expectEqual("a forgotten id is unmarked", ledger.profile(for: "cleared"), nil)
+    let roundTrip = (try? JSONEncoder().encode(ledger)).flatMap {
+      try? JSONDecoder().decode(ConsoleSessionLedger.self, from: $0)
+    }
+    expectEqual("the ledger survives being stored", roundTrip, ledger)
   }
 
   // MARK: - LaunchScript

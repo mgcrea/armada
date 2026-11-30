@@ -40,9 +40,10 @@ final class NewSessionLauncher {
 
   func start(
     _ agent: NewSession.Agent, in project: URL, start: NewSession.Start = .fresh,
-    name: String? = nil
+    name: String? = nil, billing: ClaudeBilling? = nil
   ) {
-    if let message = startReporting(agent, in: project, start: start, name: name) {
+    if let message = startReporting(agent, in: project, start: start, name: name, billing: billing)
+    {
       failure = message
     }
   }
@@ -52,32 +53,41 @@ final class NewSessionLauncher {
   /// For a caller starting several sessions at once, which owes the person one sentence about
   /// all of them rather than an alert each (see `SessionBatch`). The asynchronous half still
   /// lands in `failure`, because by the time it arrives the batch has already answered.
+  ///
+  /// `fromMenuBar` opens the main window for that late failure, as `startFromMenuBar` does.
   func startReporting(
     _ agent: NewSession.Agent, in project: URL, start: NewSession.Start = .fresh,
-    name: String? = nil
+    name: String? = nil, billing: ClaudeBilling? = nil, fromMenuBar: Bool = false
   ) -> String? {
     trustIfSaved(agent, in: project)
     return launch(
-      agent, in: project, start: start, name: name,
-      completion: { [weak self] message in self?.failure = message })
+      agent, in: project, start: start, name: name, billing: billing,
+      completion: { [weak self] message in
+        self?.failure = message
+        if fromMenuBar { AppDelegate.shared?.showMain() }
+      })
   }
 
   /// The one fork in the road: VS Code for what `VSCodeLaunch` takes, the terminal for the rest.
   ///
   /// `name` reaches only a terminal launch. VS Code takes fresh sessions alone (see
   /// `VSCodeLaunch.handles`), and the one caller that names a session starts a fork.
+  ///
+  /// So does `billing`: a session on a Console profile always opens in the terminal, because
+  /// the variable that chooses the profile can only be set in the script (see `TerminalApp`),
+  /// and VS Code's extension starts its `claude` with the editor's environment.
   private func launch(
     _ agent: NewSession.Agent, in project: URL, start: NewSession.Start, name: String? = nil,
-    completion: @escaping @MainActor (String) -> Void
+    billing: ClaudeBilling? = nil, completion: @escaping @MainActor (String) -> Void
   ) -> String? {
-    if case .claude(let folder) = agent, opensInVSCode(agent, start: start) {
+    if case .claude(let folder) = agent, billing == nil, opensInVSCode(agent, start: start) {
       return VSCodeLaunch.start(
         folder, accountName: Accounts.shared.account(id: folder.path)?.displayName ?? folder.path,
         in: project, completion: completion)
     }
     return NewSession.start(
       agent, in: project, terminal: terminal, start: start, name: name,
-      model: nil, completion: completion)
+      model: nil, billing: billing, completion: completion)
   }
 
   /// The same launch, from the menu bar panel, which has no alert of its own.
@@ -92,11 +102,11 @@ final class NewSessionLauncher {
   /// the front, a folder in Restricted Mode — and each needs somewhere to be read.
   func startFromMenuBar(
     _ agent: NewSession.Agent, in project: URL, start: NewSession.Start = .fresh,
-    name: String? = nil
+    name: String? = nil, billing: ClaudeBilling? = nil
   ) {
     trustIfSaved(agent, in: project)
     if let message = launch(
-      agent, in: project, start: start, name: name,
+      agent, in: project, start: start, name: name, billing: billing,
       completion: { [weak self] message in
         self?.failure = message
         AppDelegate.shared?.showMain()
@@ -174,7 +184,9 @@ final class NewSessionLauncher {
   /// `runModal` rather than a sheet: Armada's windows are hosted `NSWindow`s (see
   /// `HostedWindow`), and the open panel is the one piece of UI in the app that is
   /// AppKit's to own anyway.
-  func chooseFolder(for agent: NewSession.Agent, near suggestion: URL? = nil) {
+  func chooseFolder(
+    for agent: NewSession.Agent, near suggestion: URL? = nil, billing: ClaudeBilling? = nil
+  ) {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
@@ -183,7 +195,11 @@ final class NewSessionLauncher {
     panel.prompt = "Start Session"
     panel.message = "Choose the folder to start a \(agent.vendorName) session in."
     guard panel.runModal() == .OK, let url = panel.url else { return }
-    start(agent, in: url)
+    if case .console(let profile) = billing, case .claude(let folder) = agent {
+      startOnConsole(folder, in: url, profile: profile)
+    } else {
+      start(agent, in: url)
+    }
   }
 
   /// Mark a saved project trusted on the Claude account about to open it, so the session

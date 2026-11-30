@@ -10,6 +10,16 @@ rendered from this file, which is the curated summary. `### Internal` sections a
 
 ## [Unreleased]
 
+### Added
+
+- **Continue a Claude Code session on your Console account when the plan runs out.** When Claude
+  Code has a Console sign-in saved (`claude auth login --console`), a session's right-click and
+  details offer Continue on Console: Armada forks the conversation into a terminal with
+  `ANTHROPIC_PROFILE` set, so the copy is billed by API usage, and the original keeps running.
+  Back to Subscription forks it back. New Session's menu starts a session on Console too. Armada
+  reads only the profile names and never writes a sign-in, and sessions it started on Console are
+  marked in the list.
+
 ### Fixed
 
 - **Configuring Codex or Grok Build no longer drops a setting you added to Armada's entry.** When

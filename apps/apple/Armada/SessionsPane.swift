@@ -27,6 +27,10 @@ struct SessionRow: View {
             Text("·")
             BuildSlotBadge(entry: build, now: now)
           }
+          if let profile = ConsoleSessions.shared.profile(for: session.id) {
+            Text("·")
+            ConsoleBillingMark(profile: profile)
+          }
           if let reason = session.untitledReason {
             Text("·")
             Text(reason)
@@ -312,6 +316,7 @@ struct SessionDetail: View {
         ForkButton(availability: .claude(session, in: account))
         MoveSessionButton(session: session, account: account)
         HandoverButton(availability: .claude(session, in: account))
+        BillingSwitchButton(targets: BillingSwitch.targets(session, in: account))
         CloseSessionButton(session: session, account: account)
       }
       // Above "Session": the context is the live fact worth checking, while the
@@ -325,6 +330,9 @@ struct SessionDetail: View {
           .lineLimit(3)
           .truncationMode(.head)
         LabeledContent("PID", value: String(session.registry.pid))
+        if let profile = ConsoleSessions.shared.profile(for: session.id) {
+          LabeledContent("Billing", value: "Console profile \(profile)")
+        }
         if let version = session.registry.version {
           LabeledContent("Claude Code", value: version)
         }

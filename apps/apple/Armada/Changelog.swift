@@ -384,17 +384,28 @@ nonisolated enum Changelog {
     date: "",
     sections: [
       Section(
-        name: "Fixed",
+        name: "Added",
         lead: [],
         entries: [
           Entry(
             ordinal: 0,
+            headline: "Continue a Claude Code session on your Console account when the plan runs out.",
+            body: [
+              "When Claude Code has a Console sign-in saved (`claude auth login --console`), a session's right-click and details offer Continue on Console: Armada forks the conversation into a terminal with `ANTHROPIC_PROFILE` set, so the copy is billed by API usage, and the original keeps running. Back to Subscription forks it back. New Session's menu starts a session on Console too. Armada reads only the profile names and never writes a sign-in, and sessions it started on Console are marked in the list.",
+            ]),
+        ]),
+      Section(
+        name: "Fixed",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 1,
             headline: "Configuring Codex or Grok Build no longer drops a setting you added to Armada's entry.",
             body: [
               "When Armada updated its block in `config.toml` (after a new token, or a new port) and the block held something it cannot write back as it was, such as a decimal timeout beside a readable setting under the same name, that value went without a word. The update is now refused by line instead.",
             ]),
           Entry(
-            ordinal: 1,
+            ordinal: 2,
             headline: "A client config holding Armada's token is never readable by another user during a write.",
             body: [
               "The new file used to be staged at the default mode, and a swap hands the new file the old one's mode, so a 0644 config held the new token at 0644 until a chmod after the swap. It is now staged 0600, and an existing config is made 0600 before the swap.",

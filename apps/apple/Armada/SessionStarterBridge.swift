@@ -169,6 +169,9 @@ nonisolated struct SessionStarterBridge: SessionStarter {
     {
       return .refused(message)
     }
+    // An agent never chooses API billing, so a session Armada had put on Console resumes on
+    // whatever the shell gives it, the account's own sign-in as a rule, and is no longer marked.
+    ConsoleSessions.shared.forget(id)
     return .started(
       StartedSession(
         project: project.displayName, path: cwd, vendor: "claude", accountID: account.folder.path,
