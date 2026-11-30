@@ -166,6 +166,38 @@ Unverified: whether an org switch inside a running Claude Code rewrites `oauthAc
 place. Armada re-reads it on every usage refresh rather than caching it at launch, on the
 assumption that it can.
 
+### Console profiles: a sign-in outside every config folder (2.1.332, measured 2026-11-30)
+
+A Console sign-in (`claude auth login --console`, or `ant auth login --profile <name>`) is not
+kept in the config folder or the Keychain. It goes to a **profile store shared by every config
+folder**: `~/.config/anthropic/` (`ANTHROPIC_CONFIG_DIR` moves it), holding `active_config` (a
+profile name, `default` unless changed), `configs/<name>.json` (org, workspace, sign-in method;
+no secret) and `credentials/<name>.json` (access and refresh tokens, refreshed in place).
+
+- **When a folder has no claude.ai login, Claude Code falls back to the active profile, without
+  a word.** That is how `~/.claude` came to bill through the Console on this Mac: on 2026-11-27
+  at 14:40, the minute the profile store was created, its Keychain item
+  (`Claude Code-credentials`; other folders use `Claude Code-credentials-<first 8 hex of
+  sha256(folder path)>`) was emptied to `{}`. Nothing in `settings.json`, `~/.claude.json`, the
+  shell or `launchctl` showed it. So when an account is mysteriously on a token or on API
+  billing, look in `~/.config/anthropic` first: `claude auth status --json` says
+  `authMethod: oauth_token` and never names the profile.
+- **`ANTHROPIC_PROFILE=<name>` outranks the claude.ai login.** On `~/.claude-skitrust`,
+  `auth status` reads `claude.ai` without it and `oauth_token` with it.
+- **A profile name with no credentials falls back to the claude.ai login, silently.**
+  `ANTHROPIC_PROFILE=nosuchprofile` reads `claude.ai`. Anything that starts a session on a
+  profile has to check the sign-in itself; `LaunchScript.billingLines` does.
+- **A fork can cross sign-ins in both directions.** A subscription session forked with
+  `ANTHROPIC_PROFILE=default` answered from its own history on the Console, and forking that
+  back without the variable answered on the subscription. A plain `--resume` across sign-ins
+  worked too.
+- **The transcript does not say which sign-in paid.** Its `session-owner` line carries the same
+  `accountUuid` and `organizationUuid` either way, and the registry has no field for it. Armada
+  knows only the sessions it started on a profile (`ConsoleSessionLedger`).
+
+Unverified: whether `claude auth login --claudeai` on a folder signs the Console profile out.
+Some of the CLI's messages warn that a sign-in "can also sign the named profile out".
+
 ## Where plan-limit data is
 
 ### Claude Code

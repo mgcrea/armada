@@ -159,6 +159,10 @@ a registry row of its own, with no field naming the session it came from — the
 makes a resumed session untitled, and the reason Armada's fork button says so out loud instead
 of promising a link. Codex is the opposite here; see `codex-sessions.md`.
 
+**The fork's id can be chosen** (2.1.332, measured 2026-11-30): `--resume <id> --fork-session
+--session-id <uuid>` starts the copy under that uuid. Armada uses it to recognise a copy it put
+on a Console profile; see [limits-accounts-and-terms.md](limits-accounts-and-terms.md#console-profiles-a-sign-in-outside-every-config-folder-21332-measured-2026-11-30).
+
 ### Naming, ending and resuming a session (2.1.273, measured 2026-09-16)
 
 Measured in a pty on the default account, for `armada_start_session` and `armada_close_session`:
@@ -778,6 +782,11 @@ a session that is already parked on a prompt can re-arm it.
   with NULs, and the session never gets as far as registering.
 - **A shell-mode command (`!true`) writes a transcript without a model turn**, which is the cheap
   way to make a session resumable.
+- **A `claude -p` run may not exit after it answers.** On 2026-11-30 (2.1.332, under `env -i`
+  with `CLAUDE_CONFIG_DIR=~/.claude-skitrust`), each run wrote its complete `--output-format
+  json` result, then was still alive 90 to 180 seconds later. Cause not found; the folder's hooks
+  and MCP servers are the likely suspects. Run it as `timeout 90 claude -p … < /dev/null >
+  out.json` and read the file rather than waiting on the exit.
 
 ## Related findings from the same investigation (2026-09-09)
 
