@@ -1,7 +1,8 @@
 import Foundation
 import UserNotifications
 
-/// The one notification a room posts, when every seat has posted done.
+/// The notifications a room posts: when every seat has posted done, and when an independent
+/// review has every review in.
 ///
 /// **Why once.** A room outlives the turn that opened it. The person hears that the
 /// investigation is finished without opening anything, and only on the post that completed it.
@@ -11,10 +12,25 @@ import UserNotifications
 /// up by the permission prompt could time out and be retried. Undetermined, the request goes
 /// on in its own task. Denied, this returns without throwing.
 nonisolated enum RoomNotifier {
-  static func post(room name: String) async {
+  enum Event {
+    /// Every seat has posted done.
+    case allDone
+    /// Every reviewer in an independent review has submitted, so the reviews are shown.
+    case revealed
+  }
+
+  static func post(room name: String, _ event: Event = .allDone) async {
     let title = "Room \(name)"
-    let body = "Every seat has posted done."
-    let identifier = "room-\(name)-done"
+    let body: String
+    let identifier: String
+    switch event {
+    case .allDone:
+      body = "Every seat has posted done."
+      identifier = "room-\(name)-done"
+    case .revealed:
+      body = "Every reviewer has submitted. The reviews are shown."
+      identifier = "room-\(name)-revealed"
+    }
     let center = UNUserNotificationCenter.current()
     switch await center.notificationSettings().authorizationStatus {
     case .denied:

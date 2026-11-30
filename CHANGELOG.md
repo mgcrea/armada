@@ -20,6 +20,22 @@ rendered from this file, which is the curated summary. `### Internal` sections a
   reads only the profile names and never writes a sign-in, and sessions it started on Console are
   marked in the list.
 
+- **Drive other agents, as its own switch.** Settings ▸ MCP Server can leave the tools that
+  start, resume, close, message and bring forward a session off the MCP server, even with
+  Allow writes on. Turn it off when Drakar, or another app, already drives your sessions, so
+  an agent has one way to do it. Codex schedules and investigation rooms stay with Allow
+  writes. The switch defaults on, so a server that already allows writes keeps those tools
+  until you turn it off. Voice can start a session or bring one forward only while both
+  switches are on.
+
+- **Independent reviews in investigation rooms.** An agent can open a room with
+  `mode: independent`: Armada names the seats reviewer-a onwards, in a random order, and each
+  seat submits one review of up to 12,000 characters. No review is shown until every reviewer has
+  submitted, so the first one in cannot anchor the rest. Armada then shows them all at once and
+  posts a notification. Closing the room early shows the reviews already in. After the open, room
+  answers leave out which vendor and session sits in each seat. Armada's other tools can still
+  show a reviewer's session, which is why it is called independent, not blind.
+
 ### Fixed
 
 - **Configuring Codex or Grok Build no longer drops a setting you added to Armada's entry.** When

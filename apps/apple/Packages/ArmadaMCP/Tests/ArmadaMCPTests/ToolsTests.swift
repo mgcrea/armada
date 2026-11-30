@@ -47,6 +47,33 @@ struct ToolsTests {
       ])
   }
 
+  @Test("Drive other agents off drops the four session tools and keeps schedules and rooms")
+  func drivingHidden() async {
+    let table = Tools.table(
+      source: FakeFleetSource(), starter: FakeSessionStarter(), closer: FakeSessionCloser(),
+      sender: FakeMessageSender(), focuser: FakeSessionFocuser(), schedules: FakeScheduleStore(),
+      drivingAgents: false)
+    let names = table.listing(allowWrites: true).map(\.name)
+    let kept = Tools.writeTools.filter { !Tools.drivingTools.contains($0) }
+    #expect(names == Tools.readToolNames + kept)
+    for name in Tools.drivingTools {
+      #expect(!names.contains(name))
+    }
+    let refused = await table.call(
+      name: "armada_start_session", arguments: .object([:]), allowWrites: true)
+    #expect(refused.isError)
+    #expect(refused.text.contains("armada_start_session"))
+    let quiet = Tools.instructions(drivingAgents: false)
+    #expect(quiet.contains("does not start, close, message or bring a session forward"))
+    #expect(quiet.contains("armada_save_schedule"))
+    #expect(quiet.contains("armada_room_read"))
+    for name in Tools.drivingTools {
+      #expect(!quiet.contains(name), "\(name) is still named")
+    }
+    #expect(Tools.instructions(drivingAgents: true) == Tools.instructions)
+    #expect(Tools.instructions.contains("armada_start_session"))
+  }
+
   @Test("The write tools handed to Bastion are exactly the gated ones, in listing order")
   func writeTools() {
     let table = Tools.table(

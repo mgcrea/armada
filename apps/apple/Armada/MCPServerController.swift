@@ -20,6 +20,11 @@ import os
 /// Allow writes switch in Settings ▸ MCP Server, read from defaults on every request so the
 /// switch needs no restart and cannot drift from the listener.
 ///
+/// **Drive other agents is different.** The four tools that start, close, message or bring
+/// forward a session are registered or not when the listener starts, because the kit's listing
+/// only knows the write gate. Turning the switch moves the listener, so a client reconnects
+/// onto a server that does not name those tools. Schedules and rooms stay behind Allow writes.
+///
 /// **Threading.** The listener serves each request on a connection thread of its own. The
 /// only door from there to the main actor is `FleetBridge`, which hops once. Never call the
 /// server from the main actor, and never read this object from a tool.
@@ -39,6 +44,15 @@ final class MCPServerController {
     UserDefaults.standard.bool(forKey: allowWritesKey)
   }
 
+  /// On when the key has never been set. Driving a session used to arrive with Allow writes,
+  /// and a missing key must not take those tools off a server that already allows writes.
+  nonisolated static let driveAgentsKey = "armada.mcpDriveAgents"
+  nonisolated static var drivesAgents: Bool {
+    let defaults = UserDefaults.standard
+    guard defaults.object(forKey: driveAgentsKey) != nil else { return true }
+    return defaults.bool(forKey: driveAgentsKey)
+  }
+
   private(set) var state: LoopbackListener.State = .stopped
   private(set) var tokenError: String?
   /// What the listener running now has heard, for the toolbar's light. Started afresh with each
@@ -52,6 +66,9 @@ final class MCPServerController {
     service: Bundle.main.bundleIdentifier ?? "io.mgcrea.armada")
   @ObservationIgnored private var listener: LoopbackListener?
   @ObservationIgnored private var boundPort: Int?
+  /// Whether the running listener registered the four tools that drive a session. Nil while
+  /// nothing is listening, so the next start reads the switch again.
+  @ObservationIgnored private var servesDriving: Bool?
 
   private init() {}
 
@@ -98,7 +115,7 @@ final class MCPServerController {
 
   /// Bring the listener into line with the switch and the entitlement. Safe to call on every
   /// change; `EntitlementMonitor.apply()` calls it at launch and whenever a licence or trial
-  /// changes, and the pane calls it when the switch or the port moves.
+  /// changes, and the pane calls it when a switch or the port moves.
   func sync() {
     // An unlicensed Armada has stopped its watchers and holds nothing, so a server would
     // answer every question with an empty fleet. Off is the honest state.
@@ -107,7 +124,8 @@ final class MCPServerController {
       return
     }
     let wanted = Self.port
-    if listener != nil, boundPort == wanted { return }
+    let driving = Self.drivesAgents
+    if listener != nil, boundPort == wanted, servesDriving == driving { return }
     stop()
     start(port: wanted)
     // A port changed while the server was off leaves every configured client dialling the old
@@ -116,14 +134,16 @@ final class MCPServerController {
   }
 
   private func start(port: Int) {
+    let driving = Self.drivesAgents
     let server = MCPServer(
       info: ServerInfo(
         name: NewSession.Supervisor.serverName, version: AppInfo.shortVersion, title: "Armada"),
-      instructions: Tools.instructions,
+      instructions: Tools.instructions(drivingAgents: driving),
       tools: Tools.table(
         source: FleetBridge(), starter: SessionStarterBridge(), closer: SessionCloserBridge(),
         sender: MessageSenderBridge(), focuser: SessionFocuserBridge(),
-        schedules: ScheduleStoreBridge(), rooms: RoomStoreBridge.makeDefault()))
+        schedules: ScheduleStoreBridge(), rooms: RoomStoreBridge.makeDefault(),
+        drivingAgents: driving))
 
     let listener = LoopbackListener(
       server: server,
@@ -142,6 +162,7 @@ final class MCPServerController {
     listener.start(port: port)
     self.listener = listener
     boundPort = port
+    servesDriving = driving
     state = listener.state
     switch listener.state {
     case .running: MCPLog.logger.info("mcp server listening on 127.0.0.1:\(port, privacy: .public)")
@@ -155,6 +176,7 @@ final class MCPServerController {
     listener?.stop()
     listener = nil
     boundPort = nil
+    servesDriving = nil
     state = .stopped
   }
 }

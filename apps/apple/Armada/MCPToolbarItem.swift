@@ -12,6 +12,7 @@ import SwiftUI
 struct MCPToolbarItem: View {
   @AppStorage(MCPServerController.enabledKey) private var enabled = false
   @AppStorage(MCPServerController.allowWritesKey) private var allowWrites = false
+  @AppStorage(MCPServerController.driveAgentsKey) private var driveAgents = true
   @State private var controller = MCPServerController.shared
   @State private var monitor = EntitlementMonitor.shared
   @State private var wiring = MCPClientWiring.shared
@@ -23,10 +24,7 @@ struct MCPToolbarItem: View {
       isEnabled: ScreenshotMode.isEnabled ? .constant(false) : isEnabled, state: controller.state,
       activity: controller.activity,
       // Settings carries the whole list of what a write may do; this is its gist.
-      access: Text(
-        allowWrites
-          ? "Agents can read the fleet, and start, message and close sessions."
-          : "Agents can read the fleet, and start nothing. Allow writes in Settings."),
+      access: Text(accessSummary),
       unavailableSettingsTitle: "Licence…",
       openSettings: openMCPServer
     ) { _ in
@@ -41,6 +39,19 @@ struct MCPToolbarItem: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  /// What the popover says an agent may do. Driving is its own switch, so Allow writes on does
+  /// not by itself mean the agent can start a session.
+  private var accessSummary: String {
+    if !allowWrites {
+      return "Agents can read the fleet, and start nothing. Allow writes in Settings."
+    }
+    if driveAgents {
+      return "Agents can read the fleet, and start, message and close sessions."
+    }
+    return
+      "Agents can read the fleet, and change schedules and rooms. They do not start or message a session."
   }
 
   /// The switch, which also brings the listener into line: the controller binds nothing until
