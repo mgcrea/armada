@@ -1625,6 +1625,22 @@ struct UnitCheck {
     check(
       "no credit percentage is no reading",
       GrokFiles.limits(["config": [:]], observedAt: .now) == nil)
+    let reset = GrokFiles.limits(
+      [
+        "config": [
+          "currentPeriod": [
+            "type": "USAGE_PERIOD_TYPE_WEEKLY", "start": "2026-11-30T21:36:29.463+00:00",
+            "end": "2026-12-07T21:36:29.463+00:00",
+          ],
+          "isUnifiedBillingUser": true, "billingPeriodEnd": "2026-12-07T21:36:29.463+00:00",
+        ],
+        "subscription_tier": "SuperGrok",
+      ],
+      observedAt: .now)
+    check(
+      "just after a reset grok leaves the percentage out, and that is 0 %, not no reading",
+      reset?.utilization == 0 && reset?.length == .sevenDay && reset?.tier == "SuperGrok"
+        && reset?.resetsAt == UsageSnapshot.parseTimestamp("2026-12-07T21:36:29.463+00:00"))
     check(
       "session directories are UUIDs",
       GrokFiles.isSessionId("01a0af59-ee50-7b73-a473-2f2bcf56012e")

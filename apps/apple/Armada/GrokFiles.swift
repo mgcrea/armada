@@ -163,10 +163,15 @@ nonisolated enum GrokFiles {
   }
 
   static func limits(_ result: [String: Any], observedAt: Date) -> Limits? {
-    guard let config = result["config"] as? [String: Any],
-      let percent = (config["creditUsagePercent"] as? NSNumber)?.doubleValue
-    else { return nil }
+    guard let config = result["config"] as? [String: Any] else { return nil }
     let current = config["currentPeriod"] as? [String: Any]
+    // `grok` omits unset fields (1.0.97 leaves out `monthlyLimit` and `history`), and a fresh
+    // period's 0 % comes as no `creditUsagePercent` at all. A config that still names its period
+    // is a reading of 0 %.
+    let named = current != nil || config["billingPeriodEnd"] != nil
+    guard
+      let percent = (config["creditUsagePercent"] as? NSNumber)?.doubleValue ?? (named ? 0 : nil)
+    else { return nil }
     let period = (current?["type"] as? String).map {
       $0.replacingOccurrences(of: "USAGE_PERIOD_TYPE_", with: "").lowercased()
     }
