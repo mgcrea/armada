@@ -25,6 +25,7 @@ struct ArmadaApp: App {
           .keyboardShortcut(",", modifiers: .command)
       }
       SupportCommands(app: Support.app, preferIssueTracker: Support.preferIssueTracker)
+      CommandGroup(after: .help) { CheckForUpdatesCommand() }
     }
   }
 }

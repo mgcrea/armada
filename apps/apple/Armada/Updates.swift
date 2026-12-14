@@ -262,3 +262,16 @@ struct UpdatesPane: View {
     return "Last checked \(last.formatted(.clockRelative(presentation: .named)))"
   }
 }
+
+/// Help › Check for Updates…, the same explicit check as the Updates pane's Check Now, and
+/// so consent in itself. Disabled while a check runs. The Help menu exists only while a
+/// window is open (`DockPresence`).
+struct CheckForUpdatesCommand: View {
+  private var updates: UpdateController { .shared }
+
+  var body: some View {
+    Divider()
+    Button("Check for Updates…") { updates.checkNow() }
+      .disabled(updates.isChecking)
+  }
+}
