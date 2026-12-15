@@ -197,12 +197,14 @@ struct TranscriptPane: View {
   private var style: TranscriptStyle { TranscriptStyle(stored: storedStyle) }
 
   private var visible: [TranscriptLog.Entry] {
-    reader.entries.filter { entry in
-      switch entry.kind {
-      case .thinking: showThinking
-      case .toolUse, .toolResult: showTools
-      default: true
-      }
+    reader.entries.filter(isShown)
+  }
+
+  private func isShown(_ entry: TranscriptLog.Entry) -> Bool {
+    switch entry.kind {
+    case .thinking: showThinking
+    case .toolUse, .toolResult: showTools
+    default: true
     }
   }
 
@@ -259,12 +261,15 @@ struct TranscriptPane: View {
         // Let the window's material through. Without this the List paints its own
         // background over the blur and every style looks like Solid.
         .scrollContentBackground(.hidden)
-        // **Only while following, and only on a real append.** Keyed on the last id rather
-        // than on the count so that expanding an entry or flipping a filter — both of which
-        // change what is on screen — does not yank the view to the bottom under the reader.
-        .onChange(of: visible.last?.id) { _, last in
-          guard follow, let last else { return }
-          withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(last, anchor: .bottom) }
+        // **Only while following, and only on a real append.** Keyed on the unfiltered
+        // count, which expanding an entry or flipping a filter leaves alone: the last
+        // *visible* id changes with the filters, and would yank the view to the bottom under
+        // the reader. An append the filters hide entirely does not scroll either.
+        .onChange(of: reader.entries.count) { old, new in
+          guard follow, new > old,
+            let last = reader.entries.dropFirst(old).last(where: isShown)
+          else { return }
+          withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(last.id, anchor: .bottom) }
         }
       }
     }
