@@ -4,9 +4,11 @@ import SwiftUI
 
 /// A button that records the next key chord typed after it is clicked.
 ///
-/// **A local monitor, and only while recording.** It sees keys typed into Armada's own
-/// Settings window and nothing else, and it is removed as soon as a chord is taken, Esc is
-/// pressed, or the pane goes away.
+/// **A local monitor, and only while recording.** It takes keys typed into the window the
+/// recorder was clicked in and passes every other window's through, and it is removed as
+/// soon as a chord is taken, Esc is pressed, that window stops being key, or the pane goes
+/// away. A local monitor sees every window of the app, so without the first check a
+/// recorder left armed in Settings would eat ⌘F typed into History.
 ///
 /// **The shortcut is unregistered while recording**, so typing the current chord to record it
 /// again reaches this field instead of starting a question.
@@ -17,6 +19,9 @@ struct ShortcutRecorder: View {
   @Binding var chord: VoiceShortcut.Chord
   @State private var recording = false
   @State private var monitor: Any?
+  /// The window the recording belongs to; it losing key status ends the recording. Weak,
+  /// since Settings can close while recording.
+  @State private var window = WeakWindow()
   @State private var rejected = false
 
   var body: some View {
@@ -31,20 +36,30 @@ struct ShortcutRecorder: View {
       }
     }
     .onDisappear(perform: stop)
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) {
+      if recording, let origin = window.value, $0.object as? NSWindow === origin { stop() }
+    }
   }
 
   private func start() {
+    guard let origin = NSApp.currentEvent?.window ?? NSApp.keyWindow, origin.isKeyWindow else {
+      return
+    }
     rejected = false
     recording = true
+    window.value = origin
     VoiceShortcut.shared.unregister()
+    let box = window
     monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-      handle(event) ? nil : event
+      guard let origin = box.value, event.window === origin else { return event }
+      return handle(event) ? nil : event
     }
   }
 
   private func stop() {
     if let monitor { NSEvent.removeMonitor(monitor) }
     monitor = nil
+    window.value = nil
     guard recording else { return }
     recording = false
     VoiceController.shared.sync()
@@ -73,6 +88,12 @@ struct ShortcutRecorder: View {
     rejected = false
     stop()
     return true
+  }
+
+  /// A reference box, so the recorder holds its window without retaining it, and the
+  /// monitor reads the same box the view does.
+  private final class WeakWindow {
+    weak var value: NSWindow?
   }
 
   private static func carbonModifiers(_ flags: NSEvent.ModifierFlags) -> UInt32 {
