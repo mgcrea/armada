@@ -68,9 +68,12 @@ struct MousePane: View {
             MouseBindingRow(
               binding: $binding,
               isCapturing: capturing == binding.id,
-              onDetect: { startCapture(for: $binding) },
+              onDetect: { startCapture(for: binding.id) },
               onCancelDetect: cancelCapture,
-              onRemove: { mouse.remove(binding) })
+              onRemove: {
+                if capturing == binding.id { cancelCapture() }
+                mouse.remove(binding)
+              })
           }
 
           Button("Add a binding") { mouse.add() }
@@ -88,12 +91,30 @@ struct MousePane: View {
     // A capture left armed would keep the tap running for a button press nobody is
     // waiting for any more.
     .onDisappear(perform: cancelCapture)
+    // Nor may it outlive the row it is for: the master switch hides every row without
+    // the pane going away, and a row can be removed from under it. Left armed, the tap
+    // would swallow the next side-button press for a control nobody can see.
+    .onChange(of: mouse.isEnabled) { _, isEnabled in
+      if !isEnabled { cancelCapture() }
+    }
+    .onChange(of: mouse.bindings.map(\.id)) { _, ids in
+      if let capturing, !ids.contains(capturing) { cancelCapture() }
+    }
   }
 
-  private func startCapture(for binding: Binding<MouseBinding>) {
-    capturing = binding.wrappedValue.id
+  /// Arms the tap for one binding, named by id rather than by a `Binding` into the
+  /// array: a row removed or added above it while the tap waits moves the indices, and a
+  /// binding captured by position would write the button into whichever row now sits
+  /// there.
+  private func startCapture(for id: UUID) {
+    capturing = id
     MouseTap.shared.beginCapture { button in
-      binding.wrappedValue.button = button
+      // The answer arrives asynchronously, so everything it relied on is checked
+      // again: still enabled, still this capture, and the row still there.
+      guard mouse.isEnabled, capturing == id,
+        let index = mouse.bindings.firstIndex(where: { $0.id == id })
+      else { return }
+      mouse.bindings[index].button = button
       capturing = nil
     }
   }

@@ -1612,6 +1612,10 @@ struct UnitCheck {
     check(
       "and says it came from Grok Build, not from Claude Code",
       limits?.asSnapshot.source == .grok)
+    let fresh = GrokFiles.limits(
+      ["config": ["currentPeriod": ["type": "USAGE_PERIOD_TYPE_WEEKLY"]]], observedAt: .now)
+    check(
+      "a fresh Grok period starts at zero", fresh?.utilization == 0 && fresh?.period == "weekly")
     let monthly = GrokFiles.limits(
       [
         "config": [
@@ -2124,7 +2128,8 @@ struct UnitCheck {
       planType: "plus",
       observedAt: Date(timeIntervalSince1970: 1_795_785_000))
     let sevenDayRefused = sevenDaySaturated.corrected(
-      by: Date(timeIntervalSince1970: 1_795_786_000))
+      by: Date(timeIntervalSince1970: 1_795_786_000),
+      now: Date(timeIntervalSince1970: 1_795_786_001))
     check(
       "when the weekly window is the exhausted one, refusal targets 7d",
       sevenDayRefused.window(.fiveHour)?.rejectedAt == nil

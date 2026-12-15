@@ -98,6 +98,8 @@ final class TranscriptReader {
         TranscriptLog.entries(of: url, from: from)
       }.value
       guard let appended, url == self.url, readThrough == from else { return }
+      // Before the empty return: a file that came back with no turns in it is readable too.
+      if failure != nil { failure = nil }
       let fresh = appended.filter { !known.contains($0.id) }
       guard !fresh.isEmpty else { return }
       entries.append(contentsOf: fresh)
@@ -145,7 +147,9 @@ final class TranscriptReader {
     var info = stat()
     guard stat(url.path(percentEncoded: false), &info) == 0 else { return }
     let stamp = FileStamp(size: Int(info.st_size), modified: info.st_mtimespec.tv_sec)
-    guard stamp != lastStamp else { return }
+    // After a failure the stamp proves nothing: a file that becomes readable again, its
+    // permissions put back, keeps its size and mtime.
+    guard stamp != lastStamp || failure != nil else { return }
     lastStamp = stamp
     refresh()
   }
@@ -193,12 +197,14 @@ struct TranscriptPane: View {
   private var style: TranscriptStyle { TranscriptStyle(stored: storedStyle) }
 
   private var visible: [TranscriptLog.Entry] {
-    reader.entries.filter { entry in
-      switch entry.kind {
-      case .thinking: showThinking
-      case .toolUse, .toolResult: showTools
-      default: true
-      }
+    reader.entries.filter(isShown)
+  }
+
+  private func isShown(_ entry: TranscriptLog.Entry) -> Bool {
+    switch entry.kind {
+    case .thinking: showThinking
+    case .toolUse, .toolResult: showTools
+    default: true
     }
   }
 
@@ -255,12 +261,15 @@ struct TranscriptPane: View {
         // Let the window's material through. Without this the List paints its own
         // background over the blur and every style looks like Solid.
         .scrollContentBackground(.hidden)
-        // **Only while following, and only on a real append.** Keyed on the last id rather
-        // than on the count so that expanding an entry or flipping a filter — both of which
-        // change what is on screen — does not yank the view to the bottom under the reader.
-        .onChange(of: visible.last?.id) { _, last in
-          guard follow, let last else { return }
-          withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(last, anchor: .bottom) }
+        // **Only while following, and only on a real append.** Keyed on the unfiltered
+        // count, which expanding an entry or flipping a filter leaves alone: the last
+        // *visible* id changes with the filters, and would yank the view to the bottom under
+        // the reader. An append the filters hide entirely does not scroll either.
+        .onChange(of: reader.entries.count) { old, new in
+          guard follow, new > old,
+            let last = reader.entries.dropFirst(old).last(where: isShown)
+          else { return }
+          withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(last.id, anchor: .bottom) }
         }
       }
     }
@@ -353,6 +362,9 @@ private struct EntryRow: View, Equatable {
   let isExpanded: Bool
   let toggle: () -> Void
 
+  /// Whether the folded text wraps past its limit, as last measured by `folding`.
+  @State private var wrapsPastLimit = false
+
   static func == (a: EntryRow, b: EntryRow) -> Bool {
     a.entry.id == b.entry.id && a.text == b.text && a.isExpanded == b.isExpanded
   }
@@ -361,7 +373,7 @@ private struct EntryRow: View, Equatable {
     VStack(alignment: .leading, spacing: 4) {
       header
       body(of: entry)
-      if entry.truncated {
+      if canExpand {
         Button(isExpanded ? "Show less" : "Show all \(size)", action: toggle)
           .buttonStyle(.link)
           .font(.caption)
@@ -387,26 +399,10 @@ private struct EntryRow: View, Equatable {
 
   @ViewBuilder private func body(of entry: TranscriptLog.Entry) -> some View {
     switch entry.kind {
-    case .toolUse:
-      Text(text)
-        .font(.caption.monospaced())
-        .foregroundStyle(.secondary)
-        .lineLimit(isExpanded ? nil : 2)
-        .textSelection(.enabled)
-    case .toolResult:
-      Text(text)
-        .font(.caption.monospaced())
-        .foregroundStyle(.secondary)
-        // Collapsed by default: a tool result is context for the turn around it, and a
-        // 2KB one unfolded pushes the conversation off the screen.
-        .lineLimit(isExpanded ? nil : 6)
-        .textSelection(.enabled)
+    case .toolUse, .toolResult:
+      folding(Text(text).font(.caption.monospaced()))
     case .thinking:
-      Text(text)
-        .font(.callout.italic())
-        .foregroundStyle(.secondary)
-        .lineLimit(isExpanded ? nil : 4)
-        .textSelection(.enabled)
+      folding(Text(text).font(.callout.italic()))
     case .user:
       Text(text)
         .font(.body.weight(.medium))
@@ -421,6 +417,64 @@ private struct EntryRow: View, Equatable {
         .font(.caption)
         .foregroundStyle(.orange)
     }
+  }
+
+  /// How many lines a kind keeps until it is opened out; nil for the kinds drawn whole.
+  ///
+  /// Folded by default: a tool result is context for the turn around it, and a 2KB one
+  /// unfolded pushes the conversation off the screen.
+  private var foldedLines: Int? {
+    switch entry.kind {
+    case .toolUse: 2
+    case .toolResult: 6
+    case .thinking: 4
+    case .user, .assistant, .notice: nil
+    }
+  }
+
+  /// Text is missing from the row: cut from the model, or past the fold.
+  private var canExpand: Bool {
+    entry.truncated || isExpanded || breaksPastLimit || wrapsPastLimit
+  }
+
+  /// More line breaks than the fold keeps, which settles it at any width without a layout.
+  private var breaksPastLimit: Bool {
+    guard let foldedLines else { return false }
+    var lines = 1
+    for byte in text.utf8 where byte == UInt8(ascii: "\n") {
+      lines += 1
+      if lines > foldedLines { return true }
+    }
+    return false
+  }
+
+  /// Text held to `foldedLines` until it is opened out.
+  ///
+  /// `lineLimit` does not say when it dropped something, and wrapping depends on the window's
+  /// width, so a hidden uncapped copy is laid out behind the text and the heights compared.
+  /// Only where the answer is still open, since it lays the text out a second time.
+  private func folding(_ text: Text) -> some View {
+    text
+      .foregroundStyle(.secondary)
+      .lineLimit(isExpanded ? nil : foldedLines)
+      .textSelection(.enabled)
+      // The row's width, so that the copy behind wraps where an uncapped text would.
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        if !entry.truncated, !isExpanded, !breaksPastLimit {
+          GeometryReader { folded in
+            let limit = folded.size.height + 1  // a point of slack, for rounding
+            text
+              .fixedSize(horizontal: false, vertical: true)
+              .onGeometryChange(for: Bool.self) {
+                $0.size.height > limit
+              } action: {
+                wrapsPastLimit = $0
+              }
+              .hidden()
+          }
+        }
+      }
   }
 
   private var size: String {

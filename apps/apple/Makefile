@@ -312,7 +312,10 @@ UNIT_SRC := \
 
 unit: ## Check the parsers, forecasts, sort order and licence refusals, with no app and no network
 	@mkdir -p $(DERIVED_DATA)
-	@xcrun swiftc -swift-version 6 -default-isolation MainActor \
+	@xcrun swiftc -swift-version 6 -emit-library -static -emit-module -module-name AgentKit \
+		-emit-module-path $(DERIVED_DATA)/AgentKit.swiftmodule -o $(DERIVED_DATA)/libAgentKit.a \
+		Packages/AgentKit/Sources/AgentKit/*.swift
+	@xcrun swiftc -swift-version 6 -default-isolation MainActor -I $(DERIVED_DATA) -L $(DERIVED_DATA) -lAgentKit \
 		-enable-upcoming-feature InferIsolatedConformances \
 		-enable-upcoming-feature NonisolatedNonsendingByDefault \
 		-o $(UNIT_BIN) $(UNIT_SRC)

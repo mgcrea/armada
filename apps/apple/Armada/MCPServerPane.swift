@@ -136,7 +136,10 @@ struct MCPServerPane: View {
           "Adds one hook to each Claude Code account's settings.json, so armada_send_message can put a message in front of a running session: an idle one starts a turn on it, a busy one reads it when its turn ends. The session sees it labelled as coming from an agent, not from you. Turning this off removes that hook and nothing else. Codex sessions cannot be reached."
         )
       }
-      .disabled(!enabled || !allowWrites)
+      // Only turning it on needs the server and writes. Turning it off removes a hook from
+      // every account's settings.json, and that has to stay possible after either was
+      // switched off first, or the hook is stranded there with no switch to take it out.
+      .disabled(!deliverMessages && (!enabled || !allowWrites))
       .onChange(of: deliverMessages) { delivery.sync() }
       if deliverMessages {
         ForEach(delivery.accounts) { account in

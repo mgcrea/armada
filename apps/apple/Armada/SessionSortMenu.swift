@@ -90,7 +90,13 @@ struct SessionGroupHeader<Item: SessionListItem>: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Text(group.title)
+      if let path = group.subtitle, !path.isEmpty {
+        Text(group.title)
+          .help(path)
+          .accessibilityLabel(Text(verbatim: path))
+      } else {
+        Text(group.title)
+      }
       Spacer(minLength: 8)
       if let tokens = group.contextTokens {
         // Tertiary and unlabelled: it sits directly above a column of the same

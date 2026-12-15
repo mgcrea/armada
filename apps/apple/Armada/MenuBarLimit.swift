@@ -1,3 +1,4 @@
+import AgentKit
 import SwiftUI
 
 /// The one plan limit whose figure rides beside the menu bar glyph.

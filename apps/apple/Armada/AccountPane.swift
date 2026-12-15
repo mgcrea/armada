@@ -109,6 +109,7 @@ struct AccountPaneView: View {
     .task(id: account.sessions.sessions.map(\.id) + ["\(focusEpoch)"]) {
       let sessions = account.sessions.sessions
       let resolved = await FocusSession.resolve(sessions)
+      guard !Task.isCancelled else { return }
       var markers: [String: FocusMarker] = [:]
       for session in sessions {
         guard let host = resolved.hosts[session.registry.pid] ?? nil,

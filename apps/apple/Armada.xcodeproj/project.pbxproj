@@ -14,6 +14,7 @@
 		0FA8DA000000000000000045 /* ArmadaSupervisor in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA000000000000000044 /* ArmadaSupervisor */; };
 		0FA8DA0000000000000000A2 /* ArmadaProcess in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA0000000000000000A1 /* ArmadaProcess */; };
 		0FA8DA000000000000000048 /* ArmadaSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA000000000000000047 /* ArmadaSpeech */; };
+		0FA8DA000000000000000A62 /* AgentKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA000000000000000A61 /* AgentKit */; };
 		0FA8DA000000000000000049 /* ArmadaSpeech in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA000000000000000047 /* ArmadaSpeech */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		0FA8DA00000000000000004C /* MCPKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA00000000000000004B /* MCPKitUI */; };
 		0FA8DA00000000000000004F /* BuildSlotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA8DA00000000000000004E /* BuildSlotCore */; };
@@ -92,6 +93,7 @@
 				0FA8DA000000000000000045 /* ArmadaSupervisor in Frameworks */,
 				0FA8DA0000000000000000A2 /* ArmadaProcess in Frameworks */,
 				0FA8DA000000000000000048 /* ArmadaSpeech in Frameworks */,
+				0FA8DA000000000000000A62 /* AgentKit in Frameworks */,
 				0FA8DA00000000000000004C /* MCPKitUI in Frameworks */,
 				0FA8DA00000000000000004F /* BuildSlotCore in Frameworks */,
 				0FA8DA000000000000000031 /* Sparkle.framework in Frameworks */,
@@ -167,6 +169,7 @@
 				0FA8DA000000000000000044 /* ArmadaSupervisor */,
 				0FA8DA0000000000000000A1 /* ArmadaProcess */,
 				0FA8DA000000000000000047 /* ArmadaSpeech */,
+				0FA8DA000000000000000A61 /* AgentKit */,
 				0FA8DA00000000000000004B /* MCPKitUI */,
 				0FA8DA00000000000000004E /* BuildSlotCore */,
 				0FF89C7DA6AB1DC5F43F28B4 /* SupportKitDriving */,
@@ -230,6 +233,7 @@
 				0FA8DA000000000000000043 /* XCLocalSwiftPackageReference "Packages/ArmadaSupervisor" */,
 				0FA8DA0000000000000000A0 /* XCLocalSwiftPackageReference "Packages/ArmadaProcess" */,
 				0FA8DA000000000000000046 /* XCLocalSwiftPackageReference "Packages/ArmadaSpeech" */,
+				0FA8DA000000000000000A60 /* XCLocalSwiftPackageReference "Packages/AgentKit" */,
 				0FA8DA00000000000000004D /* XCLocalSwiftPackageReference "Packages/BuildSlot" */,
 				0FA8DA00000000000000004A /* XCRemoteSwiftPackageReference "swift-mcp-kit" */,
 			);
@@ -555,6 +559,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/ArmadaSpeech;
 		};
+		0FA8DA000000000000000A60 /* XCLocalSwiftPackageReference "Packages/AgentKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AgentKit;
+		};
 		0FA8DA00000000000000004D /* XCLocalSwiftPackageReference "Packages/BuildSlot" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/BuildSlot;
@@ -611,6 +619,10 @@
 		0FA8DA000000000000000047 /* ArmadaSpeech */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ArmadaSpeech;
+		};
+		0FA8DA000000000000000A61 /* AgentKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AgentKit;
 		};
 		0FA8DA00000000000000004B /* MCPKitUI */ = {
 			isa = XCSwiftPackageProductDependency;

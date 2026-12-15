@@ -87,39 +87,57 @@ struct ProjectSession: Identifiable {
     }
   }
 
-  /// Every live session whose folder belongs to `project`, most recently active first.
+  /// Every live session, keyed by the id of the project its folder belongs to, each
+  /// project's most recently active first. Sessions in no saved project are left out.
   ///
   /// Matched with `ProjectPath.deepest` over every saved project rather than a plain
-  /// containment test, so a session in a nested project is counted there and not here.
-  static func live(in project: Project, store: ProjectStore = .shared) -> [ProjectSession] {
+  /// containment test, so a session in a nested project is counted there and not in the
+  /// one above it.
+  ///
+  /// **One pass for the whole pane.** Each session's folder is matched once, and folders
+  /// shared by several sessions once between them; the pane's subtitle, rows and detail
+  /// all read this one map rather than rescanning every session for every project,
+  /// which grew as sessions × projects² on each update.
+  static func byProject(store: ProjectStore = .shared) -> [String: [ProjectSession]] {
     let candidates = store.candidates
-    func belongs(_ cwd: String) -> Bool {
-      !cwd.isEmpty && ProjectPath.deepest(for: cwd, in: candidates) == project.id
+    guard !candidates.isEmpty else { return [:] }
+    var owners: [String: String?] = [:]
+    func owner(of cwd: String) -> String? {
+      guard !cwd.isEmpty else { return nil }
+      if let cached = owners[cwd] { return cached }
+      let id = ProjectPath.deepest(for: cwd, in: candidates)
+      owners[cwd] = .some(id)
+      return id
     }
-    var found: [ProjectSession] = []
+    var found: [String: [ProjectSession]] = [:]
+    func add(_ source: Source, cwd: String) {
+      guard let id = owner(of: cwd) else { return }
+      found[id, default: []].append(ProjectSession(source: source))
+    }
     for account in Accounts.shared.all {
-      for session in account.sessions.sessions where belongs(session.registry.cwd) {
-        found.append(ProjectSession(source: .claude(session, account)))
+      for session in account.sessions.sessions {
+        add(.claude(session, account), cwd: session.registry.cwd)
       }
     }
     for account in CodexAccounts.shared.all {
-      for session in account.sessions.liveSessions
-      where !session.isSubagent && belongs(session.meta.cwd) {
-        found.append(ProjectSession(source: .codex(session, account)))
+      for session in account.sessions.liveSessions where !session.isSubagent {
+        add(.codex(session, account), cwd: session.meta.cwd)
       }
     }
     for account in GrokAccounts.shared.all {
-      for session in account.sessions.liveSessions where belongs(session.summary.cwd) {
-        found.append(ProjectSession(source: .grok(session, account)))
+      for session in account.sessions.liveSessions {
+        add(.grok(session, account), cwd: session.summary.cwd)
       }
     }
     for account in AntigravityAccounts.shared.all {
-      for session in account.sessions.liveSessions where belongs(session.cwd) {
-        found.append(ProjectSession(source: .antigravity(session, account)))
+      for session in account.sessions.liveSessions {
+        add(.antigravity(session, account), cwd: session.cwd)
       }
     }
-    return found.sorted {
-      ($0.lastActivity ?? .distantPast, $0.id) > ($1.lastActivity ?? .distantPast, $1.id)
+    return found.mapValues { sessions in
+      sessions.sorted {
+        ($0.lastActivity ?? .distantPast, $0.id) > ($1.lastActivity ?? .distantPast, $1.id)
+      }
     }
   }
 }
@@ -232,14 +250,16 @@ struct ProjectsPaneView: View {
   @AppStorage(StatsWindow.defaultsKey) private var storedWindow = StatsWindow.week.rawValue
 
   var body: some View {
+    // Matched once per update and shared by the subtitle, the rows and the detail.
+    let live = ProjectSession.byProject(store: store)
     Group {
       if store.projects.isEmpty {
         empty
       } else {
         HSplitView {
-          GeometryReader { _ in list }
+          GeometryReader { _ in list(live: live) }
             .frame(minWidth: 260, idealWidth: 320)
-          GeometryReader { _ in detail }
+          GeometryReader { _ in detail(live: live) }
             .frame(minWidth: 380, idealWidth: 520)
         }
       }
@@ -247,7 +267,7 @@ struct ProjectsPaneView: View {
     // Folders dragged in from Finder, as many as were dragged.
     .dropDestination(for: URL.self) { urls, _ in ProjectAdder.add(dropped: urls) }
     .navigationTitle("Projects")
-    .navigationSubtitle(subtitle)
+    .navigationSubtitle(subtitle(live: live))
     .confirmationDialog(
       "Remove “\(removing?.displayName ?? "")” from Projects?",
       isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -295,14 +315,14 @@ struct ProjectsPaneView: View {
     }
   }
 
-  private var list: some View {
+  private func list(live: [String: [ProjectSession]]) -> some View {
     let usage = index.projectUsage(store: store)
     return VStack(spacing: 0) {
       List(selection: selection) {
         ForEach(store.projects) { project in
           ProjectRow(
-            project: project, tokens: usage[project.id]?.tokens[window]?.total ?? 0,
-            window: window
+            project: project, live: live[project.id] ?? [],
+            tokens: usage[project.id]?.tokens[window]?.total ?? 0, window: window
           )
           .tag(project.id)
         }
@@ -368,9 +388,9 @@ struct ProjectsPaneView: View {
 
   // MARK: Right
 
-  @ViewBuilder private var detail: some View {
+  @ViewBuilder private func detail(live: [String: [ProjectSession]]) -> some View {
     if let selected {
-      ProjectDetail(project: selected) { removing = selected }
+      ProjectDetail(project: selected, live: live[selected.id] ?? []) { removing = selected }
         // Rebuilt per project, so the name field starts from the right name and commits
         // the one it was editing as it goes.
         .id(selected.id)
@@ -383,10 +403,11 @@ struct ProjectsPaneView: View {
     }
   }
 
-  private var subtitle: String {
+  private func subtitle(live: [String: [ProjectSession]]) -> String {
     let count = store.projects.count
     let projects = count == 1 ? "1 project" : "\(count) projects"
-    let live = store.projects.reduce(0) { $0 + ProjectSession.live(in: $1, store: store).count }
+    // Only buckets of projects still saved: a removed project's id names none.
+    let live = live.values.reduce(0) { $0 + $1.count }
     return live == 0 ? projects : "\(projects) · \(live) live"
   }
 }
@@ -398,11 +419,12 @@ struct ProjectsPaneView: View {
 /// happens rather than as a bookmark.
 struct ProjectRow: View {
   let project: Project
+  /// This project's bucket of `ProjectSession.byProject`, matched once by the pane.
+  let live: [ProjectSession]
   let tokens: Int
   let window: StatsWindow
 
   var body: some View {
-    let live = ProjectSession.live(in: project)
     let working = live.count(where: \.isWorking)
     let exists = ProjectStore.shared.folderExists(project)
     HStack(spacing: 8) {
@@ -446,6 +468,8 @@ struct ProjectRow: View {
 /// A project: start a session in it, see what is running there, and change it.
 struct ProjectDetail: View {
   let project: Project
+  /// This project's bucket of `ProjectSession.byProject`, matched once by the pane.
+  let live: [ProjectSession]
   /// Asks the pane to confirm, so the "−" under the list and this button share one dialog.
   let remove: () -> Void
 
@@ -541,7 +565,7 @@ struct ProjectDetail: View {
 
   private var liveSection: some View {
     Section("Live sessions") {
-      let sessions = ProjectSession.live(in: project, store: store)
+      let sessions = live
       if sessions.isEmpty {
         Text("Nothing running here.").foregroundStyle(.secondary)
       } else {

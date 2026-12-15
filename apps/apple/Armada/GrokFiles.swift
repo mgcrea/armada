@@ -1,3 +1,4 @@
+import AgentKit
 import Foundation
 
 /// The parsers for what Grok Build writes, with no file system and no UI, so `make unit` can
@@ -135,10 +136,7 @@ nonisolated enum GrokFiles {
   }
 
   /// The account's allowance, as `grok agent stdio` answers the `x.ai/billing` request.
-  ///
-  /// Measured on 2026-09-17: `{"config": {"creditUsagePercent": 13.0, "currentPeriod": {"type":
-  /// "USAGE_PERIOD_TYPE_WEEKLY", "start", "end"}, "billingPeriodEnd", …}, "subscription_tier":
-  /// "X Premium"}`. The money fields beside it are not read.
+  /// `GrokBilling` reads the answer and has the sample.
   struct Limits: Sendable, Hashable {
     let utilization: Int
     let resetsAt: Date?
@@ -163,23 +161,10 @@ nonisolated enum GrokFiles {
   }
 
   static func limits(_ result: [String: Any], observedAt: Date) -> Limits? {
-    guard let config = result["config"] as? [String: Any] else { return nil }
-    let current = config["currentPeriod"] as? [String: Any]
-    // `grok` omits unset fields (1.0.97 leaves out `monthlyLimit` and `history`), and a fresh
-    // period's 0 % comes as no `creditUsagePercent` at all. A config that still names its period
-    // is a reading of 0 %.
-    let named = current != nil || config["billingPeriodEnd"] != nil
-    guard
-      let percent = (config["creditUsagePercent"] as? NSNumber)?.doubleValue ?? (named ? 0 : nil)
-    else { return nil }
-    let period = (current?["type"] as? String).map {
-      $0.replacingOccurrences(of: "USAGE_PERIOD_TYPE_", with: "").lowercased()
-    }
-    let end = (current?["end"] as? String) ?? (config["billingPeriodEnd"] as? String)
-    let tier = (result["subscription_tier"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    guard let billing = GrokBilling(result: result) else { return nil }
     return Limits(
-      utilization: Int(percent.rounded()), resetsAt: end.flatMap(UsageSnapshot.parseTimestamp),
-      period: period, tier: tier, observedAt: observedAt)
+      utilization: billing.window.percent, resetsAt: billing.window.resetsAt,
+      period: billing.periodName, tier: billing.tier, observedAt: observedAt)
   }
 
   /// A session directory's name is its id, a UUID. Anything else under a project directory is

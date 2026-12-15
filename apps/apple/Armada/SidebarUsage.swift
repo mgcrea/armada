@@ -1,3 +1,4 @@
+import AgentKit
 import SwiftUI
 
 /// An account's plan windows at sidebar size: the menu bar panel's `CompactUsage` line for

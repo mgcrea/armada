@@ -1,3 +1,4 @@
+import AgentKit
 import Foundation
 import SQLite3
 import SwiftUI
@@ -401,25 +402,14 @@ nonisolated enum AntigravityFiles {
     var buckets: [Bucket] = []
     for (id, value) in quota {
       guard let entry = value as? [String: Any] else { continue }
-      if entry["disabled"] as? Bool == true { continue }
-      guard let remaining = (entry["remaining_fraction"] as? NSNumber)?.doubleValue else {
-        continue
-      }
-      let clamped = min(max(remaining, 0), 1)
-      let utilization = Int(((1.0 - clamped) * 100.0).rounded())
-      let resetInSeconds = (entry["reset_in_seconds"] as? NSNumber)?.doubleValue
-      let parsedReset = (entry["reset_time"] as? String).flatMap(UsageSnapshot.parseTimestamp)
-      // Untouched pools report `"1970-01-01T00:00:00Z"` with `reset_in_seconds: 0`. Treating
-      // epoch 0 as a past reset would make `UsageWindow.hasRolled` void a fresh 0% pool.
-      let resetsAt: Date? =
-        if let seconds = resetInSeconds, seconds <= 0 {
-          nil
-        } else if let parsedReset, parsedReset.timeIntervalSince1970 <= 1 {
-          nil
-        } else {
-          parsedReset
-        }
-      buckets.append(Bucket(id: id, utilization: utilization, resetsAt: resetsAt))
+      guard
+        let window = UsageWindow.antigravity(
+          remaining: (entry["remaining_fraction"] as? NSNumber)?.doubleValue,
+          reset: entry["reset_time"] as? String,
+          seconds: (entry["reset_in_seconds"] as? NSNumber)?.doubleValue,
+          disabled: entry["disabled"] as? Bool == true)
+      else { continue }
+      buckets.append(Bucket(id: id, utilization: window.percent, resetsAt: window.resetsAt))
     }
     guard !buckets.isEmpty else { return nil }
     buckets.sort { $0.sortRank < $1.sortRank }
