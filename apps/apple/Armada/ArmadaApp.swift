@@ -697,6 +697,7 @@ struct AccountSummary: View {
       // Hosts here, the tab checks off the main thread — a tab check is about 25ms of
       // Accessibility IPC a window. See `FocusSession.resolve`.
       let resolved = await FocusSession.resolve(Array(sessions.prefix(Self.visibleSessions)))
+      guard !Task.isCancelled else { return }
       hosts = resolved.hosts
       reaches = resolved.reaches
     }
