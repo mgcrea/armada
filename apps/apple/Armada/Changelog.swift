@@ -212,7 +212,90 @@ nonisolated enum Changelog {
   /// literal, and this one is releases of sections of entries of strings — the
   /// exact shape that turns into a multi-second type-check with no diagnostic.
   // swift-format-ignore
-  static let releases: [Release] = [v1_21_0, v1_20_0, v1_19_0, v1_18_0, v1_17_0]
+  static let releases: [Release] = [v1_22_0, v1_21_0, v1_20_0, v1_19_0, v1_18_0]
+
+  // swift-format-ignore
+  private static let v1_22_0: Release = Release(
+    version: "1.22.0",
+    date: "2026-12-15",
+    sections: [
+      Section(
+        name: "Added",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 0,
+            headline: "Help › Check for Updates….",
+            body: [
+              "The Help menu checks for a new Armada at once, as Settings › Updates › Check Now does.",
+            ]),
+        ]),
+      Section(
+        name: "Fixed",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 1,
+            headline: "A Grok Build account just after its reset shows 0 %, not nothing.",
+            body: [
+              "Grok leaves the percentage out of a fresh period's billing answer, and Armada read that as no reading at all.",
+            ]),
+          Entry(
+            ordinal: 2,
+            headline: "Codex's popover summary no longer shows an empty 5h or 7d meter",
+            body: [
+              "for a window the account does not report.",
+            ]),
+          Entry(
+            ordinal: 3,
+            headline: "The transcript follows a session only when something you can see is added.",
+            body: [
+              "Expanding an entry, or turning thinking or tools on or off, no longer pulls the view to the bottom, and a new entry the filters hide no longer scrolls it either.",
+            ]),
+          Entry(
+            ordinal: 4,
+            headline: "Show all appears on every folded tool call, tool result and thinking block",
+            body: [
+              "that has more than it shows, not only on the ones cut at the size cap. A long result in a narrow window can now be opened out.",
+            ]),
+          Entry(
+            ordinal: 5,
+            headline: "A transcript that could not be read clears its error once it can be,",
+            body: [
+              "even when the file's size and date did not change (its permissions put back, say).",
+            ]),
+          Entry(
+            ordinal: 6,
+            headline: "Recording a voice shortcut takes keys only from the Settings window it was started in,",
+            body: [
+              "and stops when that window loses focus, so ⌘F typed into History is no longer eaten by a recorder left armed.",
+            ]),
+          Entry(
+            ordinal: 7,
+            headline: "Detecting a mouse button stops with its row.",
+            body: [
+              "Turning mouse bindings off, or removing the row being detected, cancels the capture, and a button detected while rows moved lands on the binding it was for.",
+            ]),
+          Entry(
+            ordinal: 8,
+            headline: "Deliver messages to sessions can be turned off",
+            body: [
+              "after the MCP server or Allow writes was turned off first, so its hook can always be taken out of Claude Code's settings.",
+            ]),
+          Entry(
+            ordinal: 9,
+            headline: "A project group's header shows the project's full path",
+            body: [
+              "on hover and to VoiceOver.",
+            ]),
+          Entry(
+            ordinal: 10,
+            headline: "The projects list and usage history keep up with large fleets.",
+            body: [
+              "Matching live sessions to projects is about 80 times faster with a hundred projects, and saving usage history no longer runs on the main thread.",
+            ]),
+        ]),
+    ])
 
   // swift-format-ignore
   private static let v1_21_0: Release = Release(
@@ -367,54 +450,11 @@ nonisolated enum Changelog {
         ]),
     ])
 
-  // swift-format-ignore
-  private static let v1_17_0: Release = Release(
-    version: "1.17.0",
-    date: "2026-11-27",
-    sections: [
-      Section(
-        name: "Added",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "Antigravity CLI plan limits.",
-            body: [
-              "Armada now asks your own `agy` for live 5-hour and weekly quotas across Gemini and Partner models, along with your plan tier, using a session-only `statusLine` probe in an isolated temporary folder without touching your settings or credentials. The limits show in Usage, in the sidebar, above Antigravity sessions, in the menu bar when starred, and over MCP.",
-            ]),
-          Entry(
-            ordinal: 1,
-            headline: "One-click MCP setup for Antigravity CLI.",
-            body: [
-              "Settings ▸ Supervisor and the MCP toolbar popover now list Antigravity CLI alongside Claude Code, ChatGPT & Codex, Cursor and VS Code. Configure writes Armada into `~/.gemini/config/mcp_config.json` with a backup beside it, updates it when the port or token changes, and removes only Armada's entry.",
-            ]),
-        ]),
-    ])
-
   /// Work that is written down but not shipped.
   ///
   /// `nil` in any tagged build: CI asserts the CHANGELOG's head section is the
   /// tag's version, so there is no `[Unreleased]` left to emit by then. The
   /// pane shows it in debug builds only, where it is true of what is running.
-  // swift-format-ignore
-  private static let unreleasedRelease: Release = Release(
-    version: "Unreleased",
-    date: "",
-    sections: [
-      Section(
-        name: "Added",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "Help › Check for Updates….",
-            body: [
-              "The Help menu checks for a new Armada at once, as Settings › Updates › Check Now does.",
-            ]),
-        ]),
-    ])
-
-  // swift-format-ignore
-  static let unreleased: Release? = unreleasedRelease
+  static let unreleased: Release? = nil
   // </generated:changelog>
 }

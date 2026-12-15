@@ -5,15 +5,50 @@ Notable changes to this repository. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases are tagged `app-v<version>` the way the sibling repos are,
-with `app-v1.21.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
+with `app-v1.22.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
 
-## [Unreleased]
+## [1.22.0] - 2026-12-15
+
+**Steadier usage meters and transcripts.** A fresh Grok Build period reads 0 % instead of vanishing, Codex shows only the windows it reports, and the transcript scrolls and folds as you'd expect. Help can check for updates.
 
 ### Added
 
 - **Help › Check for Updates….** The Help menu checks for a new Armada at once, as Settings ›
   Updates › Check Now does.
+
+### Fixed
+
+- **A Grok Build account just after its reset shows 0 %, not nothing.** Grok leaves the
+  percentage out of a fresh period's billing answer, and Armada read that as no reading at all.
+- **Codex's popover summary no longer shows an empty 5h or 7d meter** for a window the account
+  does not report.
+- **The transcript follows a session only when something you can see is added.** Expanding an
+  entry, or turning thinking or tools on or off, no longer pulls the view to the bottom, and a
+  new entry the filters hide no longer scrolls it either.
+- **Show all appears on every folded tool call, tool result and thinking block** that has more
+  than it shows, not only on the ones cut at the size cap. A long result in a narrow window can
+  now be opened out.
+- **A transcript that could not be read clears its error once it can be,** even when the file's
+  size and date did not change (its permissions put back, say).
+- **Recording a voice shortcut takes keys only from the Settings window it was started in,** and
+  stops when that window loses focus, so ⌘F typed into History is no longer eaten by a recorder
+  left armed.
+- **Detecting a mouse button stops with its row.** Turning mouse bindings off, or removing the
+  row being detected, cancels the capture, and a button detected while rows moved lands on the
+  binding it was for.
+- **Deliver messages to sessions can be turned off** after the MCP server or Allow writes was
+  turned off first, so its hook can always be taken out of Claude Code's settings.
+- **A project group's header shows the project's full path** on hover and to VoiceOver.
+- **The projects list and usage history keep up with large fleets.** Matching live sessions to
+  projects is about 80 times faster with a hundred projects, and saving usage history no longer
+  runs on the main thread.
+
+### Internal
+
+- **AgentKit 0.1.0**, vendored from `mgcrea/swift-agent-kit`, now reads Claude, Codex, Grok
+  Build and Antigravity plan windows.
+- A cancelled lookup of which window hosts a session no longer overwrites a newer one.
 
 ## [1.21.0] - 2026-11-30
 
