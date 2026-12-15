@@ -362,6 +362,9 @@ private struct EntryRow: View, Equatable {
   let isExpanded: Bool
   let toggle: () -> Void
 
+  /// Whether the folded text wraps past its limit, as last measured by `folding`.
+  @State private var wrapsPastLimit = false
+
   static func == (a: EntryRow, b: EntryRow) -> Bool {
     a.entry.id == b.entry.id && a.text == b.text && a.isExpanded == b.isExpanded
   }
@@ -370,7 +373,7 @@ private struct EntryRow: View, Equatable {
     VStack(alignment: .leading, spacing: 4) {
       header
       body(of: entry)
-      if entry.truncated {
+      if canExpand {
         Button(isExpanded ? "Show less" : "Show all \(size)", action: toggle)
           .buttonStyle(.link)
           .font(.caption)
@@ -396,26 +399,10 @@ private struct EntryRow: View, Equatable {
 
   @ViewBuilder private func body(of entry: TranscriptLog.Entry) -> some View {
     switch entry.kind {
-    case .toolUse:
-      Text(text)
-        .font(.caption.monospaced())
-        .foregroundStyle(.secondary)
-        .lineLimit(isExpanded ? nil : 2)
-        .textSelection(.enabled)
-    case .toolResult:
-      Text(text)
-        .font(.caption.monospaced())
-        .foregroundStyle(.secondary)
-        // Collapsed by default: a tool result is context for the turn around it, and a
-        // 2KB one unfolded pushes the conversation off the screen.
-        .lineLimit(isExpanded ? nil : 6)
-        .textSelection(.enabled)
+    case .toolUse, .toolResult:
+      folding(Text(text).font(.caption.monospaced()))
     case .thinking:
-      Text(text)
-        .font(.callout.italic())
-        .foregroundStyle(.secondary)
-        .lineLimit(isExpanded ? nil : 4)
-        .textSelection(.enabled)
+      folding(Text(text).font(.callout.italic()))
     case .user:
       Text(text)
         .font(.body.weight(.medium))
@@ -430,6 +417,64 @@ private struct EntryRow: View, Equatable {
         .font(.caption)
         .foregroundStyle(.orange)
     }
+  }
+
+  /// How many lines a kind keeps until it is opened out; nil for the kinds drawn whole.
+  ///
+  /// Folded by default: a tool result is context for the turn around it, and a 2KB one
+  /// unfolded pushes the conversation off the screen.
+  private var foldedLines: Int? {
+    switch entry.kind {
+    case .toolUse: 2
+    case .toolResult: 6
+    case .thinking: 4
+    case .user, .assistant, .notice: nil
+    }
+  }
+
+  /// Text is missing from the row: cut from the model, or past the fold.
+  private var canExpand: Bool {
+    entry.truncated || isExpanded || breaksPastLimit || wrapsPastLimit
+  }
+
+  /// More line breaks than the fold keeps, which settles it at any width without a layout.
+  private var breaksPastLimit: Bool {
+    guard let foldedLines else { return false }
+    var lines = 1
+    for byte in text.utf8 where byte == UInt8(ascii: "\n") {
+      lines += 1
+      if lines > foldedLines { return true }
+    }
+    return false
+  }
+
+  /// Text held to `foldedLines` until it is opened out.
+  ///
+  /// `lineLimit` does not say when it dropped something, and wrapping depends on the window's
+  /// width, so a hidden uncapped copy is laid out behind the text and the heights compared.
+  /// Only where the answer is still open, since it lays the text out a second time.
+  private func folding(_ text: Text) -> some View {
+    text
+      .foregroundStyle(.secondary)
+      .lineLimit(isExpanded ? nil : foldedLines)
+      .textSelection(.enabled)
+      // The row's width, so that the copy behind wraps where an uncapped text would.
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        if !entry.truncated, !isExpanded, !breaksPastLimit {
+          GeometryReader { folded in
+            let limit = folded.size.height + 1  // a point of slack, for rounding
+            text
+              .fixedSize(horizontal: false, vertical: true)
+              .onGeometryChange(for: Bool.self) {
+                $0.size.height > limit
+              } action: {
+                wrapsPastLimit = $0
+              }
+              .hidden()
+          }
+        }
+      }
   }
 
   private var size: String {
