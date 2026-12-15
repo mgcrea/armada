@@ -98,6 +98,8 @@ final class TranscriptReader {
         TranscriptLog.entries(of: url, from: from)
       }.value
       guard let appended, url == self.url, readThrough == from else { return }
+      // Before the empty return: a file that came back with no turns in it is readable too.
+      if failure != nil { failure = nil }
       let fresh = appended.filter { !known.contains($0.id) }
       guard !fresh.isEmpty else { return }
       entries.append(contentsOf: fresh)
@@ -145,7 +147,9 @@ final class TranscriptReader {
     var info = stat()
     guard stat(url.path(percentEncoded: false), &info) == 0 else { return }
     let stamp = FileStamp(size: Int(info.st_size), modified: info.st_mtimespec.tv_sec)
-    guard stamp != lastStamp else { return }
+    // After a failure the stamp proves nothing: a file that becomes readable again, its
+    // permissions put back, keeps its size and mtime.
+    guard stamp != lastStamp || failure != nil else { return }
     lastStamp = stamp
     refresh()
   }
