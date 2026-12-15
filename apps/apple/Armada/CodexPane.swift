@@ -276,8 +276,12 @@ struct CodexSummary: View {
       // rather than as the same thing for another vendor.
       if let usage = account.usage, !usage.isEmpty {
         VStack(alignment: .leading, spacing: 3) {
-          CompactUsage(label: "5h", window: usage.window(.fiveHour), forecast: nil, now: now)
-          CompactUsage(label: "7d", window: usage.window(.sevenDay), forecast: nil, now: now)
+          if let window = usage.window(.fiveHour) {
+            CompactUsage(label: "5h", window: window, forecast: nil, now: now)
+          }
+          if let window = usage.window(.sevenDay) {
+            CompactUsage(label: "7d", window: window, forecast: nil, now: now)
+          }
         }
         .padding(.top, 2)
       }
