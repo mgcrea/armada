@@ -1,3 +1,4 @@
+import AgentKit
 import SwiftUI
 
 /// What the detail pane shows when no session is selected.

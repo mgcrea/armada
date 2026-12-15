@@ -1,3 +1,4 @@
+import AgentKit
 import Foundation
 
 /// One plan window as Codex reports it.
@@ -13,10 +14,10 @@ nonisolated struct CodexWindow: Sendable, Hashable {
 
   /// Measured on this Mac: 300 and 10080, which are exactly Claude's two windows.
   var length: UsageWindowLength? {
-    switch minutes {
-    case ...600: .fiveHour
-    case ...20160: .sevenDay
-    default: nil
+    switch UsageWindow.CodexPeriod(minutes: minutes) {
+    case .fiveHour: .fiveHour
+    case .sevenDay: .sevenDay
+    case nil: nil
     }
   }
 
@@ -452,14 +453,12 @@ nonisolated enum CodexRollout {
       let percent = object["used_percent"] as? Double,
       let minutes = object["window_minutes"] as? Int
     else { return nil }
-    let resets = (object["resets_at"] as? Double).map { Date(timeIntervalSince1970: $0) }
-    let base = CodexWindow(
-      usage: UsageWindow(utilization: Int(percent.rounded()), resetsAt: resets),
-      minutes: minutes)
-    let isReached =
-      reached == key
-      || (base.length == .fiveHour && reached == "five_hour")
-      || (base.length == .sevenDay && reached == "seven_day")
-    return isReached ? markRejected(base, at: observedAt) : base
+    guard
+      let usage = UsageWindow.codex(
+        percent: percent, resetEpoch: object["resets_at"] as? Double, key: key,
+        reached: reached, minutes: minutes)
+    else { return nil }
+    let base = CodexWindow(usage: usage, minutes: minutes)
+    return usage.isRejected ? markRejected(base, at: observedAt) : base
   }
 }

@@ -1,3 +1,4 @@
+import AgentKit
 import Foundation
 
 /// Which plan window a forecast is about, and how long it runs.

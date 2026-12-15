@@ -1,28 +1,7 @@
+import AgentKit
 import Foundation
 
-/// One plan-limit window: how much of it is used, and when it resets.
-///
-/// `nonisolated` for the same reason `UsageSnapshot` is: the project builds with
-/// `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, so without it this pure value type
-/// is main-actor isolated and cannot be read by the nonisolated types that hold one
-/// — `UsageLimit` here, and the forecast arithmetic in `UsageForecast`.
-nonisolated struct UsageWindow: Sendable, Hashable {
-  let utilization: Int
-  let resetsAt: Date?
-
-  /// Set when this reading came from a refused request rather than from the vendor's
-  /// own cached figure. Display only — see `UsageSnapshot.window(_:correctedBy:now:)`.
-  var rejectedAt: Date?
-
-  /// The reset has passed, so `utilization` describes a window that no longer exists.
-  ///
-  /// **Takes `now` rather than reading `Date.now`.** Every caller is a SwiftUI body,
-  /// and a body that reads the clock directly is only correct at the instant it was
-  /// last evaluated — which is how the menu bar popover came to show a 99% meter for
-  /// a window that had rolled over an hour earlier. Threading the pane's tick in
-  /// makes the staleness impossible to draw by accident.
-  func hasRolled(asOf now: Date) -> Bool { resetsAt.map { $0 < now } ?? false }
-}
+typealias UsageWindow = AgentKit.QuotaWindow
 
 /// One entry of the cache's `limits` array.
 ///
@@ -228,38 +207,15 @@ nonisolated struct UsageSnapshot: Sendable, Hashable {
   }
 
   private static func window(_ value: Any?) -> UsageWindow? {
-    guard let object = value as? [String: Any],
-      let utilization = object["utilization"] as? Int
-    else { return nil }
-    return UsageWindow(
-      utilization: utilization,
-      resetsAt: (object["resets_at"] as? String).flatMap(parseTimestamp)
-    )
+    guard let object = value as? [String: Any] else { return nil }
+    return UsageWindow.claudeCache(
+      percent: (object["utilization"] as? NSNumber)?.doubleValue,
+      reset: object["resets_at"] as? String)
   }
 
-  /// Parse a `resets_at`, or any other timestamp a vendor file carries.
-  ///
-  /// The real value is `"2026-09-10T23:00:00.431496+00:00"` — six fractional digits
-  /// and a numeric offset — and the failure mode is silent: the percentage still
-  /// renders and the reset time simply never appears. A bare `ISO8601DateFormatter()`
-  /// returned nil on exactly that string, which is why this used to pair one set to
-  /// `.withFractionalSeconds` with a plain one behind it.
-  ///
-  /// **`Date.ISO8601FormatStyle` now, because it is a `Sendable` value and a shared
-  /// formatter instance is not.** Under Swift 6 a static `ISO8601DateFormatter` here is
-  /// a compile error, and every parser that reaches this runs in a background task.
-  /// Checked against the formatter pair on 2026-09-14: the live string above, a `Z`
-  /// suffix with and without a fraction, a numeric offset with and without its colon,
-  /// one to nine fractional digits, and malformed input all got the same answer to
-  /// the millisecond, the style keeping the digits past it that the formatter dropped.
-  /// Either style alone accepts both the fractional and the plain shapes; they are
-  /// still tried in the old order, which costs nothing when the first one answers.
   static func parseTimestamp(_ string: String) -> Date? {
-    (try? withFractional.parse(string)) ?? (try? plain.parse(string))
+    UsageWindow.timestamp(string)
   }
-
-  private static let withFractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-  private static let plain = Date.ISO8601FormatStyle()
 }
 
 /// How long until a window resets, for the meter captions.
