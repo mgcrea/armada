@@ -4,7 +4,7 @@ import os
 
 // `UsageSample` lives in UsageChartSeries.swift, which the unit checks compile alone.
 
-nonisolated private struct UsageHistoryFile: Codable {
+nonisolated private struct UsageHistoryFile: Codable, Sendable {
   var version = 1
   var accounts: [String: [UsageSample]]
 }
@@ -55,7 +55,7 @@ final class UsageHistory {
   /// ISO dates rather than epoch numbers: this file is small, and being able to read
   /// it in a text editor is worth more than the bytes when the question is "why does
   /// the chart show that".
-  private static let encoder: JSONEncoder = {
+  nonisolated private static let encoder: JSONEncoder = {
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
     encoder.outputFormatting = [.sortedKeys]
@@ -127,25 +127,21 @@ final class UsageHistory {
     (samples[accountID] ?? []).filter { $0.t >= start }
   }
 
+  // Keep snapshots and deletions in submission order, even when a large encode
+  // is still running as the user clears history.
+  private let writer = DispatchQueue(label: "io.mgcrea.armada.usage-history", qos: .utility)
+
   func clear() {
     samples = [:]
-    guard let url = fileURL else { return }
-    Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: url) }
+    guard let url = fileURL, unreadable == nil else { return }
+    writer.async { try? FileManager.default.removeItem(at: url) }
   }
 
-  /// Encode on the main actor, write off it.
-  ///
-  /// The encode has to see `samples`, which is main-actor state; the write is disk
-  /// I/O on a file that grows all month and has no business being on the thread
-  /// drawing the window. Same split as the transcript scan in `TranscriptTitle`.
   private func write() {
-    guard let url = fileURL,
-      let data = try? Self.encoder.encode(UsageHistoryFile(accounts: samples))
-    else { return }
-    // Refused quietly while `unreadable` is set: this runs on every sample, and the load
-    // already logged why.
-    let unreadable = unreadable
-    Task.detached(priority: .utility) {
+    guard let url = fileURL else { return }
+    let snapshot = UsageHistoryFile(accounts: samples)
+    writer.async { [unreadable] in
+      guard let data = try? Self.encoder.encode(snapshot) else { return }
       try? StoreFile.write(data, to: url, blockedBy: unreadable)
     }
   }
