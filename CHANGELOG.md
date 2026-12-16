@@ -5,8 +5,26 @@ Notable changes to this repository. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases are tagged `app-v<version>` the way the sibling repos are,
-with `app-v1.22.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
+with `app-v1.23.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
+
+## [1.23.0] - 2026-12-17
+
+**Tests can overflow to another Mac.** When every local slot is busy, Armada can send an eligible `swift test` or `xcodebuild test` to a trusted Mac over SSH, from folders you approve, instead of making it wait.
+
+### Added
+
+- **Settings › Build Slots › Another Mac.** Enter an SSH alias and press Connect: Armada installs
+  a private worker on that account, with no app, daemon or shims to set up there. Approve Swift
+  package folders or Xcode projects one by one, then turn on Send tests when every slot is
+  taken. A free local slot always wins; only a full queue makes the offer, and anything the
+  worker cannot take runs locally as before. `ARMADA_BUILD_MODE=verify` sends an
+  `xcodebuild build` compile check too, and `ARMADA_BUILD_MODE=local` keeps a command on this
+  Mac.
+- **What a remote build sends is written down.** The worker receives the approved folder's
+  tracked and non-ignored files, uncommitted edits included, and keeps sources and caches until
+  you remove them. The privacy page, `SECURITY.md` and the README list it as Armada's third
+  opt-in network feature, and `make audit` checks the bundled worker against its source.
 
 ## [1.22.0] - 2026-12-15
 

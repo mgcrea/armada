@@ -212,7 +212,31 @@ nonisolated enum Changelog {
   /// literal, and this one is releases of sections of entries of strings — the
   /// exact shape that turns into a multi-second type-check with no diagnostic.
   // swift-format-ignore
-  static let releases: [Release] = [v1_22_0, v1_21_0, v1_20_0, v1_19_0, v1_18_0]
+  static let releases: [Release] = [v1_23_0, v1_22_0, v1_21_0, v1_20_0, v1_19_0]
+
+  // swift-format-ignore
+  private static let v1_23_0: Release = Release(
+    version: "1.23.0",
+    date: "2026-12-17",
+    sections: [
+      Section(
+        name: "Added",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 0,
+            headline: "Settings › Build Slots › Another Mac.",
+            body: [
+              "Enter an SSH alias and press Connect: Armada installs a private worker on that account, with no app, daemon or shims to set up there. Approve Swift package folders or Xcode projects one by one, then turn on Send tests when every slot is taken. A free local slot always wins; only a full queue makes the offer, and anything the worker cannot take runs locally as before. `ARMADA_BUILD_MODE=verify` sends an `xcodebuild build` compile check too, and `ARMADA_BUILD_MODE=local` keeps a command on this Mac.",
+            ]),
+          Entry(
+            ordinal: 1,
+            headline: "What a remote build sends is written down.",
+            body: [
+              "The worker receives the approved folder's tracked and non-ignored files, uncommitted edits included, and keeps sources and caches until you remove them. The privacy page, `SECURITY.md` and the README list it as Armada's third opt-in network feature, and `make audit` checks the bundled worker against its source.",
+            ]),
+        ]),
+    ])
 
   // swift-format-ignore
   private static let v1_22_0: Release = Release(
@@ -405,47 +429,6 @@ nonisolated enum Changelog {
             headline: "Agents can start a whole room at once.",
             body: [
               "Instead of one session every ten seconds, agents may start up to eight a minute, enough for every seat of a room.",
-            ]),
-        ]),
-    ])
-
-  // swift-format-ignore
-  private static let v1_18_0: Release = Release(
-    version: "1.18.0",
-    date: "2026-11-28",
-    sections: [
-      Section(
-        name: "Added",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "Investigation rooms.",
-            body: [
-              "The MCP server can open a shared log for one investigation, with one seat per provider. Seats post notes and read the others back; a post is not delivered to anyone. A round sends each unfinished seat one fixed sentence telling it to read the room and answer, and Armada notifies you once every seat has posted done.",
-            ]),
-        ]),
-      Section(
-        name: "Fixed",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 1,
-            headline: "Codex quota refusals.",
-            body: [
-              "When Codex turns down a request because a plan limit was reached, Armada marks the active limit as spent even if the last usage reading still shows room.",
-            ]),
-          Entry(
-            ordinal: 2,
-            headline: "Antigravity quota resets.",
-            body: [
-              "Expired model pools no longer count toward the headline usage figure, and Armada refreshes quotas when a turn ends after a reset.",
-            ]),
-          Entry(
-            ordinal: 3,
-            headline: "Usage countdowns.",
-            body: [
-              "Reset countdowns show days and hours left without rounding up to weeks.",
             ]),
         ]),
     ])
