@@ -15,7 +15,9 @@ enum Acquirer {
   static let pollInterval: useconds_t = 500_000
   static let reprintInterval: TimeInterval = 60
 
-  static func acquire(tool: String, argv: [String], paths: BuildSlotPaths) -> Held {
+  static func acquire(
+    tool: String, argv: [String], paths: BuildSlotPaths, overflow: (() -> Void)? = nil
+  ) -> Held {
     do {
       try paths.ensureDirectories()
     } catch {
@@ -32,6 +34,7 @@ enum Acquirer {
     // Removed once a slot is held or the shim gives up waiting; a shim killed while waiting
     // leaves it unlocked, and the next reader sweeps it.
     defer { waiting?.unlinkAndClose() }
+    var offer = overflow
     var memoryWaited: TimeInterval = 0
     var lastPoll = start
     var lastStep: AcquireStep?
@@ -67,6 +70,11 @@ enum Acquirer {
         }
 
       case .waitForSlot, .waitForMemory:
+        // Offer once, before registering a waiter. A successful handoff replaces this process.
+        if case .waitForSlot = step {
+          offer?()
+          offer = nil
+        }
         if waiting == nil {
           do {
             waiting = try register(record, paths: paths, since: now)

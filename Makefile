@@ -261,6 +261,7 @@ sign: ## Sign the Release bundle inside out (Developer ID if present, else Apple
 	@test -d "$(RELEASE_APP)" || { echo "  no $(RELEASE_APP) — run 'make bundle'" >&2; exit 1; }
 	@test -d "$(RELEASE_SPARKLE)" || { echo "  no Sparkle.framework in $(RELEASE_APP) — the updater is missing" >&2; exit 1; }
 	@test -d "$(RELEASE_SPEECH)" || { echo "  no ArmadaSpeech.framework in $(RELEASE_APP) — voice's recognizer is missing" >&2; exit 1; }
+	@test -s "$(RELEASE_APP)/Contents/Resources/overflow.py" || { echo "Missing remote build worker" >&2; exit 1; }
 	@test -x "$(RELEASE_HELPER)" || { echo "  no Contents/Helpers/buildslot in $(RELEASE_APP) — build slots' helper is missing" >&2; exit 1; }
 	@id=$$(security find-identity -v -p codesigning | awk '/Developer ID Application/ {print $$2; exit}'); \
 	if [ -z "$$id" ]; then \

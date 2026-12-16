@@ -109,6 +109,7 @@ test: ## Run the local Swift package tests
 	swift test --package-path Packages/ArmadaProcess
 	swift test --package-path Packages/ArmadaSupervisor
 	swift test --package-path Packages/BuildSlot
+	cd Packages/BuildSlot/Overflow && /usr/bin/python3 -B -m unittest
 
 # `-f` matches this recipe's own shell as well as the app, which is why the match is
 # anchored on the launched binary's absolute path: that shell's command line starts

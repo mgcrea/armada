@@ -2,10 +2,7 @@
 /**
  * What leaves your Mac, and what does not.
  *
- * Written as an inventory rather than a policy, as bastion's is, because for this
- * app the honest version is short: Armada makes one optional network request of
- * its own, the only personal data anything here stores is a purchase email, and
- * the feedback form sends what someone chooses to type.
+ * List each opt-in transfer, including work delegated over the user's SSH login.
  *
  * The claims are the ones SECURITY.md is being reworded to. If that file and this
  * page disagree, SECURITY.md is right and this page is stale.
@@ -34,7 +31,7 @@ import {
 } from "../config";
 import Layout from "../layouts/Layout.astro";
 
-const updated = "25 September 2026";
+const updated = "16 December 2026";
 
 const schema = {
   "@context": "https://schema.org",
@@ -45,8 +42,13 @@ const schema = {
   publisher: { "@id": `${SITE_URL}/#organization` },
 };
 
-/** What the app sends, in full. Two entries, each started by you, and that is the point. */
+/** What the app sends, in full. Each requires an action from you. */
 const LEAVES = [
+  {
+    what: "Remote builds",
+    when: "When you connect a worker and enable remote builds in Build Slots.",
+    body: "Connect installs a worker on the Mac you choose over SSH. When all local slots are busy, eligible jobs can send command arguments, file names, hashes and changed files from approved folders, including uncommitted edits and untracked files Git does not ignore. The worker runs your code and keeps the source and build caches. Turning the feature off stops new transfers. Remove <code>~/.local/lib/armada/worker-v2</code> on the worker to delete its copies.",
+  },
   {
     what: "An update check",
     when: "Only after you turn it on, or press Check Now.",
@@ -63,7 +65,7 @@ const LEAVES = [
 const STAYS = [
   {
     what: "Your transcripts",
-    body: "Armada reads the session files Claude Code, Codex and Grok Build already write, where they already are, in <code>~/.claude*</code>, <code>~/.codex</code> and <code>~/.grok</code>, and opens them read only. It has no connection of its own to send them over. The one way to read them from outside the app is the supervisor's MCP endpoint: off until you turn it on, on 127.0.0.1 only, for an agent you start or connect yourself. If you switch Archive on for an account, Armada also copies its transcripts into a folder you pick, such as one on a NAS or an external disk. It mounts nothing and connects to nothing to do that: the copies go only as far as the folder you chose.",
+    body: "Armada reads the session files Claude Code, Codex and Grok Build already write, where they already are, in <code>~/.claude*</code>, <code>~/.codex</code> and <code>~/.grok</code>, and opens them read only. Remote builds use the project folders you select. Keep transcript archives outside those folders. The one way to read them from outside the app is the supervisor's MCP endpoint: off until you turn it on, on 127.0.0.1 only, for an agent you start or connect yourself. If you switch Archive on for an account, Armada also copies its transcripts into a folder you pick, such as one on a NAS or an external disk. It mounts nothing and connects to nothing to do that: the copies go only as far as the folder you chose.",
   },
   {
     what: "Your voice",
@@ -93,7 +95,7 @@ const code = "[&_code]:font-mono [&_code]:text-[0.9em] [&_code]:break-words [&_c
 
 <Layout
   title={`Privacy · ${APP_NAME}`}
-  description="What leaves your Mac and what does not: one optional update check, no telemetry, no vendor credentials, and your agents' folders opened read only but for one trust flag."
+  description="What leaves your Mac and what does not: optional updates, speech downloads and SSH builds, no telemetry, no vendor credentials, and your agents' folders opened read only but for one trust flag."
   schema={schema}
 >
   <Nav />
@@ -129,7 +131,7 @@ const code = "[&_code]:font-mono [&_code]:text-[0.9em] [&_code]:break-words [&_c
       </dl>
       <p class={note}>
         That is the whole list for Armada itself: no analytics, no telemetry, no crash reporter and no
-        first-run ping. <code>make audit</code> checks it against every build. It sweeps every Mach-O
+        first-run ping. <code>make audit</code> checks it against every build. It compares the bundled worker with its source and sweeps every Mach-O
         in the built app for URL loading, DNS and TLS symbols, with two narrowly named exceptions,
         Sparkle for the update check and FluidAudio for the speech model downloads, and checks that the supervisor's MCP endpoint
         binds 127.0.0.1 and nothing else, and that the microphone is the app's only entitlement.

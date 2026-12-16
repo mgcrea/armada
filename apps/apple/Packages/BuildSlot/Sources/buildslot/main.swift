@@ -23,7 +23,8 @@ func usageError() -> Never {
 /// slot. Every pass-through execs the tool, so nothing of this process stays behind it.
 /// `argv` is what the holder record shows; `arguments` follow the executable's own path.
 func queueAndRun(
-  tool: String, executable: String, arguments: [String], argv: [String], queues: Bool
+  tool: String, executable: String, arguments: [String], argv: [String], queues: Bool,
+  viaShim: Bool = false
 ) -> Never {
   let environment = ProcessInfo.processInfo.environment
   let childArguments = [executable] + arguments
@@ -47,7 +48,24 @@ func queueAndRun(
     workingTreeRoot: { HolderLabel.workingTreeRoot(of: $0) })
   if nested { ChildRunner.replace(path: executable, arguments: childArguments) }
 
-  let held = Acquirer.acquire(tool: tool, argv: argv, paths: paths)
+  let held = Acquirer.acquire(tool: tool, argv: argv, paths: paths) {
+    let mode = environment["ARMADA_BUILD_MODE"] ?? "auto"
+    guard viaShim, mode == "auto" || mode == "verify",
+      arguments.first == "test"
+        || (tool == "xcodebuild" && mode == "verify" && arguments.first == "build"),
+      RemoteBuildSettings.load().enabled
+    else { return }
+    let helper = URL(fileURLWithPath: ownExecutablePath()).deletingLastPathComponent()
+      .deletingLastPathComponent().appendingPathComponent("Resources/overflow.py").path
+    guard FileManager.default.isReadableFile(atPath: helper),
+      FileManager.default.isExecutableFile(atPath: "/usr/bin/python3")
+    else { return }
+    ChildRunner.replace(
+      path: "/usr/bin/python3",
+      arguments: [
+        "/usr/bin/python3", "-I", helper, ownExecutablePath(), RemoteBuildSettings.file.path, tool,
+      ] + arguments)
+  }
   guard held.lock != nil else {
     // Unqueued, or every slot still busy at the slot cap: the build runs anyway, so whatever it
     // starts must pass through rather than queue behind other holders. Exec keeps this pid, so
@@ -99,7 +117,7 @@ case "--as":
   queueAndRun(
     tool: tool.rawValue, executable: executable, arguments: toolArguments,
     argv: [tool.rawValue] + toolArguments,
-    queues: Invocation.queues(tool, arguments: toolArguments))
+    queues: Invocation.queues(tool, arguments: toolArguments), viaShim: true)
 
 case "run":
   var command = arguments.dropFirst()

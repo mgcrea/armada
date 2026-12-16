@@ -175,9 +175,8 @@ struct UpdateConsentCard: View {
           .font(.subheadline).bold()
         Text(
           """
-          Armada makes no network connections of its own. Checking for updates is \
-          the one exception, and it is off until you say otherwise. It reads one \
-          file and sends no identifier with it.
+          Automatic update checks are off until you turn them on. Each check reads one file \
+          and sends no identifier with it.
           """
         )
         .font(.caption)

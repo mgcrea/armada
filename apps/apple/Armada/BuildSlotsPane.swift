@@ -2,8 +2,8 @@ import BuildSlotCore
 import SwiftUI
 
 /// Settings ▸ Build Slots: the switch that installs the `swift` and `xcodebuild` shims, how many
-/// builds run at once, the memory rule, and the queue as it stands, with whether the menu bar
-/// shows it.
+/// builds run at once, the memory rule, another Mac to send tests to, and the queue as it stands,
+/// with whether the menu bar shows it.
 ///
 /// The two wait caps in `settings.json` have no control here: they are the tool's safety net,
 /// not something to tune.
@@ -78,6 +78,8 @@ struct BuildSlotsPane: View {
           "Slots is how many builds and tests run at once. A build waiting on memory starts only while another slot is held, so one always runs."
         )
       }
+
+      RemoteBuildSection(queuesBuilds: buildSlots.isEnabled)
 
       Section {
         if monitor.holders.isEmpty && monitor.waiters.isEmpty {

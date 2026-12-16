@@ -55,6 +55,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP="${1:-apps/apple/.build/Build/Products/Debug/Armada.app}"
+# SSH overflow runs in Python, outside the Mach-O checks. Verify the bundled script
+# matches the source reviewed here. The script itself defines the transfer policy.
+cmp apps/apple/Packages/BuildSlot/Overflow/overflow.py "$APP/Contents/Resources/overflow.py" || exit 1
 status=0
 checked=0
 saw_sparkle=0
@@ -404,14 +407,11 @@ echo ""
 if [ "$status" -eq 0 ]; then
   echo "  Audited $checked Mach-O file(s)."
   if [ "$saw_sparkle" -eq 1 ]; then
-    echo "  Armada opens exactly one connection of its own: the update check, to"
-    echo "  armada.mgcrea.io, and only once you turn it on. It listens on one socket: the"
-    echo "  MCP endpoint, on 127.0.0.1 only, and only while Settings ▸ MCP Server has it on."
-  else
-    echo "  Armada opens no connection of its own. It listens on one socket: the MCP"
-    echo "  endpoint, on 127.0.0.1 only, and only while Settings ▸ MCP Server has it on."
+    echo "  Sparkle checks for updates at armada.mgcrea.io only with your opt-in."
   fi
-  echo "  Nothing it reads leaves this Mac unless you point an agent at that endpoint."
+  echo "  The optional MCP endpoint listens on 127.0.0.1 only."
+  echo "  The bundled worker matches its source. Remote builds use SSH to send"
+  echo "  files from approved folders to a Mac you choose."
   if [ "$saw_speech" -eq 1 ]; then
     echo "  Voice can fetch its own speech models from huggingface.co, each only when its"
     echo "  Download button is pressed in Settings ▸ Voice."

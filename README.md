@@ -295,12 +295,14 @@ it hands to a terminal, and, with Build Slots on, the `swift` and `xcodebuild` s
 ## Security
 
 Armada reads every transcript on the machine, so the claim worth checking is that none of it
-leaves. It reaches **no network on its own, with two named exceptions**: the update check, which
+leaves. Armada has three optional network features. The update check, which
 is off until you turn it on or press Check Now, reads one file from `armada.mgcrea.io`, and sends
-no identifier with it; and voice's speech models, Parakeet and Kokoro, each fetched from
-huggingface.co only when you press its Download button in Settings ▸ Voice. No telemetry, no licence call. The one socket it listens on is the
+no identifier with it. Voice’s speech models, Parakeet and Kokoro, are each fetched from
+huggingface.co only when you press its Download button in Settings ▸ Voice. [Remote Build Slots](apps/apple/Packages/BuildSlot/Overflow/README.md)
+uses SSH to install a worker on a Mac you choose and can transfer approved project files,
+including uncommitted work, when every local slot is busy. No telemetry, no licence call. The one socket it listens on is the
 supervisor's MCP endpoint, off until you turn it on and bound to 127.0.0.1 only. `make audit`
-asserts all of that against the built bundle rather than against the sources: every Mach-O swept for URL loading, DNS and TLS symbols,
+checks the bundled worker against its source and inspects the native code: every Mach-O swept for URL loading, DNS and TLS symbols,
 the shipped Info.plist asserted to keep update checks off and to name that one feed, the sources
 swept for an internet address family, the MCP listener checked to bind loopback and nothing else,
 and one entitlement, the microphone for voice, in the project and in the signature.
