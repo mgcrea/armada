@@ -212,7 +212,36 @@ nonisolated enum Changelog {
   /// literal, and this one is releases of sections of entries of strings — the
   /// exact shape that turns into a multi-second type-check with no diagnostic.
   // swift-format-ignore
-  static let releases: [Release] = [v1_23_0, v1_22_0, v1_21_0, v1_20_0, v1_19_0]
+  static let releases: [Release] = [v1_24_0, v1_23_0, v1_22_0, v1_21_0, v1_20_0]
+
+  // swift-format-ignore
+  private static let v1_24_0: Release = Release(
+    version: "1.24.0",
+    date: "2026-12-19",
+    sections: [
+      Section(
+        name: "Added",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 0,
+            headline: "Keep awake is two settings.",
+            body: [
+              "General › Keep the Mac awake and Keep the display on each choose Never, While an agent is working, or Always, as `caffeinate -i` and `caffeinate -d` do. Keeping the display on keeps the Mac awake too, and closing the lid still sleeps it. Your earlier choice carries over on first launch.",
+            ]),
+        ]),
+      Section(
+        name: "Changed",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 1,
+            headline: "Sparkle 2.11 for updates.",
+            body: [
+              "It fixes a sandbox escape and how links clicked in HTML release notes are opened. Armada now refuses an update that arrives as an installer package rather than its signed zip, and `make audit` checks that it does.",
+            ]),
+        ]),
+    ])
 
   // swift-format-ignore
   private static let v1_23_0: Release = Release(
@@ -382,53 +411,6 @@ nonisolated enum Changelog {
             headline: "An account that can't report plan limits now says why.",
             body: [
               "A Claude Code account signed in with a long-lived token (`claude setup-token`) gets no plan limits from Claude Code, and Armada used to show \"No usage data yet\" forever. The Usage pane now says the account is signed in with a token, billed by API usage, or signed out, with a Sign In… button that opens `claude auth login` in your terminal for that account. The sidebar and the menu bar show a short note where the meters would be, and an old cached reading is no longer shown for it. `armada_get_usage` reports the reason as `usageUnavailable`.",
-            ]),
-        ]),
-    ])
-
-  // swift-format-ignore
-  private static let v1_19_0: Release = Release(
-    version: "1.19.0",
-    date: "2026-11-28",
-    sections: [
-      Section(
-        name: "Added",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "One-click MCP setup for Grok Build.",
-            body: [
-              "Settings ▸ MCP Server and the MCP toolbar popover list Grok Build, and Configure adds Armada to `~/.grok/config.toml`. Grok Build could already reach Armada through Claude Code's `~/.claude.json`; its own entry takes precedence, so it keeps working whichever Claude account is configured.",
-            ]),
-        ]),
-      Section(
-        name: "Changed",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 1,
-            headline: "Settings ▸ Supervisor is now Settings ▸ MCP Server.",
-            body: [
-              "Any agent on your Mac can reach the server, so the pane is named for it: Server, Access (Allow writes and message delivery), Clients, then Supervisor, which starts a Claude Code session attached to the server.",
-            ]),
-          Entry(
-            ordinal: 2,
-            headline: "New Session offers the supervisor only while the MCP server runs.",
-            body: [
-              "With the server off, Claude Code's New Session is a plain button, like Codex's and Grok Build's, instead of a menu holding a greyed-out item.",
-            ]),
-          Entry(
-            ordinal: 3,
-            headline: "Agents start sessions in your terminal.",
-            body: [
-              "A session an agent starts through `armada_start_session` opens in your terminal even when you start your own Claude Code sessions in VS Code. A VS Code launch from an agent never reached the project's window unless Armada was the app in front, and in the terminal the agent gets the session's id. The window opens behind the app you are in, so what you are typing cannot land in its command line and stop the session starting. The \"Send an agent's opening message\" setting is gone with it.",
-            ]),
-          Entry(
-            ordinal: 4,
-            headline: "Agents can start a whole room at once.",
-            body: [
-              "Instead of one session every ten seconds, agents may start up to eight a minute, enough for every seat of a room.",
             ]),
         ]),
     ])

@@ -5,8 +5,25 @@ Notable changes to this repository. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases are tagged `app-v<version>` the way the sibling repos are,
-with `app-v1.23.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
+with `app-v1.24.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
+
+## [1.24.0] - 2026-12-19
+
+**Keep the Mac and its display awake on your terms.** Each can now stay up never, while an agent is working, or always, and updates come through Sparkle 2.11 with its security fixes.
+
+### Added
+
+- **Keep awake is two settings.** General › Keep the Mac awake and Keep the display on each
+  choose Never, While an agent is working, or Always, as `caffeinate -i` and `caffeinate -d`
+  do. Keeping the display on keeps the Mac awake too, and closing the lid still sleeps it.
+  Your earlier choice carries over on first launch.
+
+### Changed
+
+- **Sparkle 2.11 for updates.** It fixes a sandbox escape and how links clicked in HTML release
+  notes are opened. Armada now refuses an update that arrives as an installer
+  package rather than its signed zip, and `make audit` checks that it does.
 
 ## [1.23.0] - 2026-12-17
 
