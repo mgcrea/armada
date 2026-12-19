@@ -183,7 +183,7 @@ only reads unless you also allow it to start sessions.
 
 ## Working on it
 
-Requires **macOS 26** and **Xcode 26**. The whole build is `xcodebuild`, named by the Makefile rather
+Requires **Xcode 27** (Swift 6.4) to build; the app itself runs on **macOS 26** and later. The whole build is `xcodebuild`, named by the Makefile rather
 than wrapped by it; the root Makefile forwards every target to `apps/apple` so the commands are the
 same from either directory.
 

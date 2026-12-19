@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 // The short-lived commands Armada runs and reads an answer from: `claude` and `grok` control

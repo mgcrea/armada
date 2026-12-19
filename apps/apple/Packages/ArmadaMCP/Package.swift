@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 // The seam between Armada and `swift-mcp-kit`, in Almanac's shape: the protocol and the

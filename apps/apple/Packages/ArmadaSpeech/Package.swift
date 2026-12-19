@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 // Parakeet speech recognition for voice, and the one place FluidAudio is linked.

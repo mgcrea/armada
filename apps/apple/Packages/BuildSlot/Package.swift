@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 // Build slots: a machine-wide queue for `swift build|test` and `xcodebuild`, taken by PATH

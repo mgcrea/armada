@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 // The voice supervisor's decisions, kept apart from the microphone, the panel and the process
