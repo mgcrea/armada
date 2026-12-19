@@ -17,12 +17,18 @@ final class KeepAwakeController {
 
   private var timer: DispatchSourceTimer?
   private var activity: NSObjectProtocol?
-  /// What `activity` was taken with, so a change of rung swaps the assertion rather
-  /// than keeping the old one until the work stops.
-  private var held: ProcessInfo.ActivityOptions?
+  /// What `activity` was taken with and why, so a change of setting swaps the
+  /// assertion rather than keeping the old one until the work stops.
+  private var held: Held?
+
+  private struct Held: Equatable {
+    let options: ProcessInfo.ActivityOptions
+    let reason: String
+  }
 
   func start() {
     guard timer == nil else { return }
+    KeepAwake.migrate()
     let tick = DispatchSource.makeTimerSource(queue: .main)
     tick.schedule(deadline: .now(), repeating: Self.interval)
     tick.setEventHandler { MainActor.assumeIsolated { self.evaluate() } }
@@ -30,12 +36,9 @@ final class KeepAwakeController {
     timer = tick
   }
 
-  /// Re-reads at once. The settings pane calls this, so a rung chosen while an agent
-  /// is working shows up in `pmset -g assertions` before the person goes to look.
+  /// Re-reads at once. The settings pane calls this, so a setting chosen while an
+  /// agent is working shows up in `pmset -g assertions` before the person goes to look.
   func evaluate() {
-    let rung =
-      UserDefaults.standard.string(forKey: KeepAwake.defaultsKey).flatMap(KeepAwake.init)
-      ?? .off
     let sessions = Accounts.shared.all.flatMap(\.sessions.sessions)
     let working = KeepAwake.isWorking(
       claudeWriting: sessions.count { $0.state == .working },
@@ -44,17 +47,27 @@ final class KeepAwakeController {
       grokWorking: GrokAccounts.shared.workingCount,
       antigravityWorking: AntigravityAccounts.shared.workingCount,
       now: Date())
-    hold(working ? rung.options : nil)
+    let system = KeepAwake.read(KeepAwake.systemKey)
+    let display = KeepAwake.read(KeepAwake.displayKey)
+    // The reason is what `pmset -g assertions` prints beside Armada's name, so it says
+    // why rather than what: an agent, when one working is what tips it, else the setting.
+    let idle = KeepAwake.options(system: system, display: display, working: false)
+    let now = KeepAwake.options(system: system, display: display, working: working)
+    hold(
+      now.map {
+        Held(
+          options: $0,
+          reason: $0 == idle
+            ? "Set to stay awake in Armada's settings" : "An agent session is working")
+      })
   }
 
-  private func hold(_ options: ProcessInfo.ActivityOptions?) {
-    guard options != held else { return }
+  private func hold(_ wanted: Held?) {
+    guard wanted != held else { return }
     if let activity { ProcessInfo.processInfo.endActivity(activity) }
-    activity = options.map {
-      // The reason is what `pmset -g assertions` prints beside Armada's name, so it
-      // says why rather than what.
-      ProcessInfo.processInfo.beginActivity(options: $0, reason: "An agent session is working")
+    activity = wanted.map {
+      ProcessInfo.processInfo.beginActivity(options: $0.options, reason: $0.reason)
     }
-    held = options
+    held = wanted
   }
 }

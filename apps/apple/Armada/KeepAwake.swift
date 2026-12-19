@@ -1,31 +1,40 @@
 import Foundation
 
-/// Whether Armada keeps the Mac from idle-sleeping while an agent is working.
+/// When Armada keeps the Mac, and separately its display, from idle-sleeping.
 ///
 /// **What `caffeinate` does, held on a condition rather than a timer or a PID.**
-/// `caffeinate -i` keeps the Mac up for as long as you guessed; this keeps it up for
-/// as long as a session is actually producing something, and lets it go the moment
-/// the last one stops. Armada is the one app on the machine that knows that — an MCP
-/// supervisor only sees tool calls, and a long turn is mostly the model thinking or a
-/// Bash command running, neither of which goes through one.
+/// `caffeinate -i` keeps the Mac up for as long as you guessed; `.whileWorking` keeps
+/// it up for as long as a session is actually producing something, and lets it go the
+/// moment the last one stops. Armada is the one app on the machine that knows that — an
+/// MCP supervisor only sees tool calls, and a long turn is mostly the model thinking or
+/// a Bash command running, neither of which goes through one. `.always` is plain
+/// `caffeinate`, for as long as Armada runs.
 ///
-/// **Idle sleep only, never forced awake.** Both rungs hold an assertion against the
-/// *idle* timer: closing the lid still sleeps the Mac, as does choosing Sleep, and on
-/// battery that is what you want. Cupertino measured `.idleSystemSleepDisabled`
-/// registering as `PreventUserIdleSystemSleep` — `caffeinate -i` — and that it holds
-/// on battery; see its `SoundCapture.swift`.
+/// **Two settings, one per assertion.** The Mac (`caffeinate -i`) and the display
+/// (`caffeinate -d`) each get never / while working / always. A lit display keeps the
+/// Mac up whatever the first one says — that is what `caffeinate -d` does too — so the
+/// display's assertion is always taken with the system's beside it.
 ///
-/// **Off by default**, because changing when somebody's Mac sleeps is not a thing an
+/// **Idle sleep only, never forced awake.** Every assertion is against the *idle*
+/// timer: closing the lid still sleeps the Mac, as does choosing Sleep, and on battery
+/// that is what you want. Cupertino measured `.idleSystemSleepDisabled` registering as
+/// `PreventUserIdleSystemSleep` — `caffeinate -i` — and that it holds on battery; see
+/// its `SoundCapture.swift`.
+///
+/// **Never by default**, because changing when somebody's Mac sleeps is not a thing an
 /// update should start doing on its own.
 enum KeepAwake: String, CaseIterable, Sendable {
-  case off
-  /// `caffeinate -i`: the Mac stays up, the display still dims, sleeps and locks.
-  case system
-  /// `caffeinate -di`: the display stays lit too. For someone watching the work from
-  /// across the room, or driving a desktop agent that needs an unlocked screen.
-  case display
+  case never
+  case whileWorking
+  case always
 
-  static let defaultsKey = "armada.keepAwake"
+  /// Whether the Mac stays up: `caffeinate -i`.
+  static let systemKey = "armada.keepAwake.system"
+  /// Whether the display stays lit: `caffeinate -d`.
+  static let displayKey = "armada.keepAwake.display"
+  /// The single setting before the two: `off`, `system` (`-i` while working) or
+  /// `display` (`-di` while working). Read once by `migrate` and removed.
+  static let legacyKey = "armada.keepAwake"
 
   /// How long a Claude session on an unanswered `tool_use` still counts.
   ///
@@ -39,18 +48,50 @@ enum KeepAwake: String, CaseIterable, Sendable {
 
   var label: String {
     switch self {
-    case .off: "Never"
-    case .system: "While a session is working"
-    case .display: "…and keep the display on"
+    case .never: "Never"
+    case .whileWorking: "While an agent is working"
+    case .always: "Always"
     }
   }
 
-  /// The assertion this rung takes while something is working, or nil for none.
-  var options: ProcessInfo.ActivityOptions? {
+  func holds(working: Bool) -> Bool {
     switch self {
-    case .off: nil
-    case .system: .idleSystemSleepDisabled
-    case .display: [.idleSystemSleepDisabled, .idleDisplaySleepDisabled]
+    case .never: false
+    case .whileWorking: working
+    case .always: true
+    }
+  }
+
+  static func read(_ key: String, from defaults: UserDefaults = .standard) -> KeepAwake {
+    defaults.string(forKey: key).flatMap(KeepAwake.init) ?? .never
+  }
+
+  /// The assertion the two settings take right now, or nil for none.
+  static func options(system: KeepAwake, display: KeepAwake, working: Bool)
+    -> ProcessInfo.ActivityOptions?
+  {
+    if display.holds(working: working) {
+      return [.idleSystemSleepDisabled, .idleDisplaySleepDisabled]
+    }
+    return system.holds(working: working) ? .idleSystemSleepDisabled : nil
+  }
+
+  /// Carries the single pre-1.24 setting into the two, once. Runs before the settings
+  /// window can read either key, from `KeepAwakeController.start`.
+  static func migrate(_ defaults: UserDefaults = .standard) {
+    guard let legacy = defaults.string(forKey: legacyKey) else { return }
+    defaults.removeObject(forKey: legacyKey)
+    guard defaults.object(forKey: systemKey) == nil,
+      defaults.object(forKey: displayKey) == nil
+    else { return }
+    switch legacy {
+    case "system":
+      defaults.set(KeepAwake.whileWorking.rawValue, forKey: systemKey)
+    case "display":
+      defaults.set(KeepAwake.whileWorking.rawValue, forKey: systemKey)
+      defaults.set(KeepAwake.whileWorking.rawValue, forKey: displayKey)
+    default:
+      break
     }
   }
 

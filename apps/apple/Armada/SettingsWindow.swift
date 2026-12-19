@@ -163,7 +163,8 @@ struct GeneralPane: View {
   @State private var loginError: String?
   @State private var trust = AccessibilityTrust.shared
   @AppStorage(MenuBarHalo.defaultsKey) private var halo = MenuBarHalo.working
-  @AppStorage(KeepAwake.defaultsKey) private var keepAwake = KeepAwake.off
+  @AppStorage(KeepAwake.systemKey) private var keepAwake = KeepAwake.never
+  @AppStorage(KeepAwake.displayKey) private var keepDisplayOn = KeepAwake.never
   @AppStorage(TranscriptStyle.defaultsKey)
   private var transcriptStyle = TranscriptStyle.fallback.stored
   @AppStorage(TerminalApp.defaultsKey) private var terminal = ""
@@ -261,12 +262,18 @@ struct GeneralPane: View {
           }
         }
         .onChange(of: keepAwake) { KeepAwakeController.shared.evaluate() }
+        Picker("Keep the display on", selection: $keepDisplayOn) {
+          ForEach(KeepAwake.allCases, id: \.self) { option in
+            Text(option.label).tag(option)
+          }
+        }
+        .onChange(of: keepDisplayOn) { KeepAwakeController.shared.evaluate() }
       } footer: {
-        // Names the two limits people will test it against — the lid, and the
-        // prompt nobody answers — because both are deliberate and neither is
-        // visible from the setting.
+        // Names the limits people will test it against — the lid, the prompt nobody
+        // answers, and a lit display keeping the Mac up whatever the first picker
+        // says — because each is deliberate and none is visible from the setting.
         Text(
-          "Like caffeinate, but only while a Claude Code, Codex or Grok Build session is working. A session waiting on you does not count, and neither does a tool that has been running for over an hour. Closing the lid still sleeps the Mac."
+          "Like caffeinate -i and -d. An agent is working while a Claude Code, Codex, Grok Build or Antigravity session is producing something: one waiting on you does not count, and neither does a tool that has been running for over an hour. Keeping the display on keeps the Mac awake too. Closing the lid still sleeps the Mac."
         )
       }
 

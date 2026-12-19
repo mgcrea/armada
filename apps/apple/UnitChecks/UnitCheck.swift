@@ -1520,11 +1520,50 @@ struct UnitCheck {
     check(
       "one fresh tool call among stale ones holds",
       working(toolCalls: [nil, now - 2 * KeepAwake.toolCallCap, now - 60]))
-    check("off takes no assertion", KeepAwake.off.options == nil)
-    check("system is caffeinate -i", KeepAwake.system.options == .idleSystemSleepDisabled)
+    func options(_ system: KeepAwake, _ display: KeepAwake, working: Bool)
+      -> ProcessInfo.ActivityOptions?
+    {
+      KeepAwake.options(system: system, display: display, working: working)
+    }
+    let mac: ProcessInfo.ActivityOptions = .idleSystemSleepDisabled
+    let both: ProcessInfo.ActivityOptions = [.idleSystemSleepDisabled, .idleDisplaySleepDisabled]
+    check("never/never takes no assertion", options(.never, .never, working: true) == nil)
     check(
-      "display adds caffeinate -d",
-      KeepAwake.display.options == [.idleSystemSleepDisabled, .idleDisplaySleepDisabled])
+      "while working holds nothing when idle", options(.whileWorking, .never, working: false) == nil
+    )
+    check("while working is caffeinate -i", options(.whileWorking, .never, working: true) == mac)
+    check("always holds when idle", options(.always, .never, working: false) == mac)
+    check("display while working adds -d", options(.never, .whileWorking, working: true) == both)
+    check(
+      "display while working falls back to the Mac's always",
+      options(.always, .whileWorking, working: false) == mac)
+    check("display always is -di even when idle", options(.never, .always, working: false) == both)
+
+    func migrated(_ legacy: String?, preset: Bool = false) -> (KeepAwake, KeepAwake, Bool) {
+      let suite = "armada.unitcheck.keepAwake"
+      let defaults = UserDefaults(suiteName: suite)!
+      defaults.removePersistentDomain(forName: suite)
+      if let legacy { defaults.set(legacy, forKey: KeepAwake.legacyKey) }
+      if preset { defaults.set(KeepAwake.always.rawValue, forKey: KeepAwake.displayKey) }
+      KeepAwake.migrate(defaults)
+      defer { defaults.removePersistentDomain(forName: suite) }
+      return (
+        KeepAwake.read(KeepAwake.systemKey, from: defaults),
+        KeepAwake.read(KeepAwake.displayKey, from: defaults),
+        defaults.object(forKey: KeepAwake.legacyKey) == nil
+      )
+    }
+    check("legacy off migrates to never/never", migrated("off") == (.never, .never, true))
+    check(
+      "legacy system migrates to working/never",
+      migrated("system") == (.whileWorking, .never, true))
+    check(
+      "legacy display migrates to working/working",
+      migrated("display") == (.whileWorking, .whileWorking, true))
+    check(
+      "migration leaves new settings alone",
+      migrated("display", preset: true) == (.never, .always, true))
+    check("no legacy key is a no-op", migrated(nil) == (.never, .never, true))
   }
 
   static func grokFiles() {
