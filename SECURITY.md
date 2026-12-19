@@ -30,7 +30,8 @@ Three properties, each of which is checkable rather than asserted:
   code and retains sources and caches. Disable the switch to stop new transfers.
   `make audit` checks the bundled worker against its source. Its native checks cover
   every Mach-O swept for URL loading, DNS and TLS symbols, with Sparkle allowed exactly the
-  three URL-loading classes it was measured to use, `ArmadaSpeech.framework` exactly the
+  three URL-loading classes it was measured to use and the constant its download progress
+  compares sizes with, `ArmadaSpeech.framework` exactly the
   URL-loading and name-lookup symbols FluidAudio's downloader was measured to use, and nothing
   more; the shipped Info.plist asserted to keep
   checks off and to point at that one feed; the sources swept for an internet address

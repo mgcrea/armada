@@ -77,11 +77,15 @@ DENY='URLSession|URLConnection|URLRequest|URLDownload|^_nw_|_CFHTTP|_CFURLReques
 # Check Now, and SECURITY.md carries the reworded claim that admits it.
 SPARKLE_BIN='Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle'
 
-# And exactly which symbols it may have — measured against the pinned version by
-# cupertino, not assumed. A Sparkle that starts resolving names itself, negotiates
+# And exactly which symbols it may have — measured against the pinned version, not
+# assumed: the three classes by cupertino on 2.9.6, and on 2.11.0 (2026-12-19) one
+# more, NSURLSessionTransferSizeUnknown. That is the -1 constant a download's
+# expected length is compared with, which 2.10.0 started reading for its "server
+# sent no size" fallback (sparkle-project/Sparkle#2922): a value, not a new way to
+# reach the network. A Sparkle that starts resolving names itself, negotiates
 # TLS by hand or links CFNetwork directly fails this line rather than inheriting
 # the allowance the previous version earned.
-SPARKLE_ALLOWED='^_OBJC_CLASS_\$_(NSURLSession|NSURLSessionConfiguration|NSMutableURLRequest)$'
+SPARKLE_ALLOWED='^(_OBJC_CLASS_\$_(NSURLSession|NSURLSessionConfiguration|NSMutableURLRequest)|_NSURLSessionTransferSizeUnknown)$'
 
 # Set to 0 for a deliberately Sparkle-free build. Left at 1, a bundle that has
 # lost Sparkle is a failure rather than a quiet pass — see the stale-allowance
@@ -240,6 +244,9 @@ if [ "$saw_sparkle" -eq 1 ]; then
   assert_plist SUEnableAutomaticChecks false
   assert_plist SUAutomaticallyUpdate false
   assert_plist SUSendProfileInfo false
+  # Every update is the signed Armada.zip, so an installer package is never one Armada
+  # sent: Sparkle 2.11 lets the app refuse them, and the feed is unsigned.
+  assert_plist SUAllowsPackageUpdates false
   assert_plist SUFeedURL "$FEED_URL"
 
   # Present is not enough. An ed25519 public key is 32 bytes in base64 — 44

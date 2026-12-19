@@ -37,8 +37,9 @@ help: ## Show this help message
 # ── Sparkle ───────────────────────────────────────────────────────────────────
 #
 # The updater, vendored rather than a Swift package, pinned by version AND digest
-# identically to bastion and cupertino. Fetched, never committed: Vendor/ is
-# git-ignored, and a checkout reproduces the same framework from these two lines.
+# the same way as bastion and cupertino, though the versions move one app at a
+# time. Fetched, never committed: Vendor/ is git-ignored, and a checkout
+# reproduces the same framework from these two lines.
 #
 # Extracted into a throwaway directory and moved into place with `ditto`, then
 # stamped, which is bastion's form rather than cupertino's `unzip -qo` in place:
@@ -54,8 +55,8 @@ help: ## Show this help message
 #
 # XPCServices are stripped because they exist for sandboxed hosts and Armada is
 # not one; each would be one more binary `make audit` had to pardon.
-SPARKLE_VERSION   ?= 2.9.6
-SPARKLE_SHA256    := 8d5fb41d960b43f4a68aa14126bf62b098544ec8d191cdcc73eb14e63a8e7606
+SPARKLE_VERSION   ?= 2.11.0
+SPARKLE_SHA256    := f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15
 SPARKLE_VENDOR    := Vendor
 SPARKLE_FRAMEWORK := $(SPARKLE_VENDOR)/Sparkle.framework
 SPARKLE_TOOLS     := $(SPARKLE_VENDOR)/bin
@@ -162,7 +163,13 @@ clean: ## Remove build products
 # `// swift-format-ignore-file` comments inside source -- so a recursive walk from
 # above reformats other people's code. Recompute with fleet-apple-conventions'
 # scripts/swift_src.py rather than editing this by hand.
-SWIFT_SRC := Armada UnitChecks Packages/ArmadaMCP/Package.swift Packages/ArmadaMCP/Sources \
+#
+# One file swift_src.py lists is left out on purpose: Packages/AgentKit/Package.swift.
+# AgentKit is generated from swift-agent-kit by its sync.sh, which drops the test
+# target and leaves a trailing comma swift-format rejects, and formatting it here
+# would be drift `sync.sh --check` reports. Its Sources are upstream's, already
+# clean, and are linted so they stay that way. The fix belongs in sync.sh.
+SWIFT_SRC := Armada UnitChecks Packages/AgentKit/Sources Packages/ArmadaMCP/Package.swift Packages/ArmadaMCP/Sources \
 	Packages/ArmadaMCP/Tests Packages/ArmadaProcess/Package.swift Packages/ArmadaProcess/Sources \
 	Packages/ArmadaProcess/Tests Packages/ArmadaSupervisor/Package.swift \
 	Packages/ArmadaSupervisor/Sources Packages/ArmadaSupervisor/Tests \

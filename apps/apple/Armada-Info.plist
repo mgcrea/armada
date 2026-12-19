@@ -56,6 +56,12 @@
 	<false/>
 	<key>SUEnableDownloaderService</key>
 	<false/>
+	<!-- Every update is the signed Armada.zip the root Makefile's `appcast` target
+	     describes, never an installer package. Sparkle 2.11 accepts packages unless
+	     told not to, and a package runs as an installer rather than replacing the
+	     app; refusing them leaves nothing to accept that Armada did not ship as a zip. -->
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
 </dict>

@@ -1,13 +1,13 @@
 {
-  "originHash" : "0dbeb13b70b4784a1471de88739d1b40511b335b6012943eb0664a4379ec99f9",
+  "originHash" : "374c9bdb2f46d6559516a3c1cb2a6695e7e3b4ca50a1dee0d30b959649927f9e",
   "pins" : [
     {
       "identity" : "swift-mcp-kit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mgcrea/swift-mcp-kit.git",
       "state" : {
-        "revision" : "05ace01ec7de100ff9ae19ea9457768fa0b88e31",
-        "version" : "1.11.0"
+        "revision" : "7dd7668b393ff80a66d75d6ce88926c58168b3f4",
+        "version" : "1.21.1"
       }
     }
   ],

@@ -1,5 +1,5 @@
 {
-  "originHash" : "379c070eb48b80fa77faff2b41ae4a3892f26eb2a22e9753b3d04d15e44a43cc",
+  "originHash" : "7708b9ccff6a0ca99722308a681452eeab7b837cf084d0e3bd65d221b63c2968",
   "pins" : [
     {
       "identity" : "fluidaudio",
@@ -14,8 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mgcrea/swift-mcp-kit.git",
       "state" : {
-        "revision" : "05ace01ec7de100ff9ae19ea9457768fa0b88e31",
-        "version" : "1.11.0"
+        "revision" : "7dd7668b393ff80a66d75d6ce88926c58168b3f4",
+        "version" : "1.21.1"
       }
     },
     {
@@ -23,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swiftlang/swift-subprocess.git",
       "state" : {
-        "revision" : "dbe21bd7dfd4ffef8c32588918542a8abfa1b54c",
-        "version" : "1.0.2"
+        "revision" : "dda3085728cb1601941269d1a0c152718ea98715",
+        "version" : "1.0.3"
       }
     },
     {
@@ -32,8 +32,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mgcrea/swift-support-kit.git",
       "state" : {
-        "revision" : "2ec1eda43a5f54655cfa31fb2113ac95cc27126f",
-        "version" : "1.23.0"
+        "revision" : "a8cf575032cc96bb1a04bb7bd406332bfb40c623",
+        "version" : "1.37.0"
       }
     },
     {

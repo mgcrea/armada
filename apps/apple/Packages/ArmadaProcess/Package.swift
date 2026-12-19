@@ -20,7 +20,7 @@ let package = Package(
   ],
   dependencies: [
     .package(
-      url: "https://github.com/swiftlang/swift-subprocess.git", .upToNextMinor(from: "1.0.2"))
+      url: "https://github.com/swiftlang/swift-subprocess.git", .upToNextMinor(from: "1.0.3"))
   ],
   targets: [
     .target(
