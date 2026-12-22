@@ -16,7 +16,7 @@ here has been measured against the interactive TUI yet, and the gaps are listed 
 | Where are tokens and cost? | `usage.json` in the session directory, the same JSON `grok usage <id>` prints |
 | Where is the context window? | `signals.json`: `contextTokensUsed`, `contextWindowTokens` (500000 on grok-4.6) |
 | Which sessions are live? | `active_sessions.json` lists TUI sessions with a pid. **Headless sessions never appear** |
-| Where are the plan limits? | Nowhere on disk. `grok agent stdio` answers `_x.ai/billing` with the weekly allowance |
+| Where are the plan limits? | Nowhere on disk. `grok agent stdio` answers `_x.ai/account/usage` (`_x.ai/billing` before grok 2) with the weekly allowance |
 | Can a hook wake an idle session? | No. There is no `asyncRewake`; a Stop hook is a synchronous gate |
 
 ## The binary
@@ -164,7 +164,18 @@ leading underscore. Measured 2026-09-17:
    "subscription_tier":"X Premium"}}
 ```
 
-`initialize` answered in 0.25s and the billing request in 0.13s. No session directory and no
+grok 2 removed that method ("Method not found") and answers `x.ai/account/usage` instead, which
+grok 1 refuses. `GrokControl` asks the new one, then the old one if refused. Measured 2026-12-22 on
+2.0.21 and 2.0.25, with 1.0.112 still on the old one:
+
+```
+→ {"jsonrpc":"2.0","id":2,"method":"_x.ai/account/usage","params":{}}
+← {"id":2,"result":{"kind":"planUsage","plan":"Premium","period":"weekly",
+     "usedPercent":6.673889490790899,"resetsAtMs":1798493789463,
+     "onDemand":{"mode":"unlimited","usedCents":0},"partialFailure":null}}
+```
+
+On 1.0.34, `initialize` answered in 0.25s and the billing request in 0.13s. No session directory and no
 `active_sessions.json` entry appeared, and no prompt is sent. This is `GrokControl`, run the way
 `UsageProbe` runs `claude`: the person's own binary, so Armada never handles the token. One
 allowance covers every model; a monthly period (`USAGE_PERIOD_TYPE_MONTHLY`) exists in the source

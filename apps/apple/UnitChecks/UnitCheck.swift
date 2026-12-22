@@ -1668,6 +1668,21 @@ struct UnitCheck {
     check(
       "no credit percentage is no reading",
       GrokFiles.limits(["config": [:]], observedAt: .now) == nil)
+    let accountUsage = GrokFiles.limits(
+      [
+        "kind": "planUsage", "plan": "Premium", "period": "weekly",
+        "usedPercent": 6.673889490790899, "resetsAtMs": 1_798_493_789_463,
+        "onDemand": ["mode": "unlimited", "usedCents": 0], "partialFailure": NSNull(),
+      ],
+      observedAt: .now)
+    check(
+      "grok 2's account usage is the same weekly window",
+      accountUsage?.utilization == 7 && accountUsage?.length == .sevenDay
+        && accountUsage?.tier == "Premium"
+        && abs((accountUsage?.resetsAt?.timeIntervalSince1970 ?? 0) - 1_798_493_789.463) < 0.001)
+    check(
+      "an account billed by API key has no allowance to read",
+      GrokFiles.limits(["kind": "apiKey"], observedAt: .now) == nil)
     let reset = GrokFiles.limits(
       [
         "config": [

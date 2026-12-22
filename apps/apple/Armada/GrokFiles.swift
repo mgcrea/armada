@@ -135,12 +135,13 @@ nonisolated enum GrokFiles {
     return Context(used: used, window: window)
   }
 
-  /// The account's allowance, as `grok agent stdio` answers the `x.ai/billing` request.
+  /// The account's allowance, as `grok agent stdio` answers `x.ai/account/usage`, or
+  /// `x.ai/billing` before grok 2.
   /// `GrokBilling` reads the answer and has the sample.
   struct Limits: Sendable, Hashable {
     let utilization: Int
     let resetsAt: Date?
-    /// `weekly` or `monthly`, from `USAGE_PERIOD_TYPE_*`.
+    /// `weekly` or `monthly`, from `period` or `USAGE_PERIOD_TYPE_*`.
     let period: String?
     let tier: String?
     let observedAt: Date
