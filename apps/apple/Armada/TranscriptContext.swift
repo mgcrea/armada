@@ -117,6 +117,9 @@ nonisolated enum TranscriptContext {
       let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
       object["type"] as? String == "assistant",
       let message = object["message"] as? [String: Any],
+      // An error or an interruption, written by Claude Code with a usage of zeros: no request
+      // was made, so the context is still what the last one said. `ClaudeUsageLine` skips it too.
+      message["model"] as? String != "<synthetic>",
       let usage = message["usage"] as? [String: Any]
     else { return nil }
 

@@ -612,6 +612,22 @@ struct UnitCheck {
       "the baseline is the first reading in the head",
       TranscriptContext.baseline(inChunk: buffer)?.loadedAtStart, 379_344)
 
+    // What Claude Code writes for an error or an interruption: no request was made.
+    let interrupted = ndjson(
+      lines + [
+        assistant(
+          input: 0, creation: 0, read: 0, block: 0, at: "2026-09-12T10:02:00.000Z",
+          model: "<synthetic>")
+      ])
+    expectEqual(
+      "an entry Claude Code wrote itself is not an empty context",
+      TranscriptContext.newestReading(inChunk: interrupted, droppingFirstLine: false)?.total,
+      389_013)
+    expectEqual(
+      "nor a request in the series",
+      TranscriptContext.series(inChunk: interrupted, droppingFirstLine: false).map(\.total),
+      measured)
+
     let lateBlocks = ndjson([
       assistant(read: 388_011, block: 1, at: "2026-09-12T10:01:00Z"),
       assistant(read: 388_011, block: 2, at: "2026-09-12T10:01:00Z"),
