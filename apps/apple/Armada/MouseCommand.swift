@@ -51,7 +51,7 @@ enum MouseCommand {
   /// Every live session, newest activity first — the order the session list is in by
   /// default, so cycling walks the rows in the order they are on screen.
   private static func fleet() -> [Target] {
-    (claudeTargets() + codexTargets())
+    (claudeTargets() + codexTargets() + grokTargets() + antigravityTargets())
       .sorted { ($0.activity ?? .distantPast, $0.id) > ($1.activity ?? .distantPast, $1.id) }
   }
 
@@ -104,11 +104,32 @@ enum MouseCommand {
 
   private static func codexTargets() -> [Target] {
     CodexAccounts.shared.all.flatMap { account in
-      account.sessions.liveSessions.map { session in
+      // A subagent is its parent thread's work, not a session to go to.
+      account.sessions.liveSessions.filter { !$0.isSubagent }.map { session in
         // No host, and never was: a Codex session's destination is Armada's own pane.
         // `CodexPane` makes the same call for the same reason.
         Target(id: session.id, activity: session.lastEventAt) {
           MainWindowRoute.shared.open(.codex(account.id), session: session.id)
+        }
+      }
+    }
+  }
+
+  private static func grokTargets() -> [Target] {
+    GrokAccounts.shared.all.flatMap { account in
+      account.sessions.liveSessions.map { session in
+        Target(id: session.id, activity: session.lastEventAt) {
+          MainWindowRoute.shared.open(.grok(account.id), session: session.id)
+        }
+      }
+    }
+  }
+
+  private static func antigravityTargets() -> [Target] {
+    AntigravityAccounts.shared.all.flatMap { account in
+      account.sessions.liveSessions.map { session in
+        Target(id: session.id, activity: session.lastActivity) {
+          MainWindowRoute.shared.open(.antigravity(account.id), session: session.id)
         }
       }
     }
