@@ -224,6 +224,40 @@ struct RoomRoundTests {
     #expect(woke.structuredContent?["timedOut"] == nil)
   }
 
+  @Test("A round keeps its own number when another begins while its seats are bound")
+  func overlappingRounds() async throws {
+    let directory = root()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = RoomDirectory(root: directory)
+    let room = try await open(store, seats: [("codex", "codex")])
+    _ = await store.attach(
+      RoomAttachment(
+        room: "login", seat: "codex", projectPath: "/Users/me/armada", sessionID: nil,
+        promptAwaitsSend: false, headless: false))
+    let path = directory.appending(path: "codex.jsonl")
+    try rollout(prompt: room.brief(for: room.seats[0])).write(to: path)
+    let source = FakeFleetSource(
+      FleetSnapshot(
+        takenAt: FakeFleetSource.now, isEntitled: true, claude: [],
+        codex: [
+          FleetSnapshot.CodexAccount(
+            id: "/Users/me/.codex", name: "Codex", plan: nil, usage: nil,
+            sessions: [
+              FakeFleetSource.codexSession(
+                "codex-seat", name: "Codex", state: "awaitingInput", ago: 1,
+                rolloutPath: path.path(percentEncoded: false))
+            ])
+        ]))
+    let sender = FakeMessageSender()
+    let round = await call(
+      "armada_room_round", ["room": "login"], store: OverlappingRounds(store), source: source,
+      sender: sender)
+    #expect(round.text == "Round 1. 1 nudged, 0 skipped.")
+    #expect(round.structuredContent?["round"] == .int(1))
+    #expect(sender.requests.map(\.text) == [RoomNudge.text(name: "login", round: 1)])
+    #expect(try await stored(store).round == 2)
+  }
+
   private func rollout(prompt: String, output: String? = nil) throws -> Data {
     var lines: [[String: Any]] = [
       [
@@ -245,5 +279,31 @@ struct RoomRoundTests {
       data.append(0x0A)
     }
     return data
+  }
+}
+
+/// A store where another caller begins a round each time a seat is bound.
+private struct OverlappingRounds: RoomStore {
+  let inner: RoomDirectory
+
+  init(_ inner: RoomDirectory) { self.inner = inner }
+
+  func open(_ request: RoomOpen) async -> RoomOutcome { await inner.open(request) }
+  func post(_ request: RoomPosting) async -> RoomOutcome { await inner.post(request) }
+  func attach(_ request: RoomAttachment) async -> RoomOutcome { await inner.attach(request) }
+  func confirm(_ request: RoomAttachment) async -> RoomOutcome { await inner.confirm(request) }
+  func release(_ name: String, seat: String) async -> RoomOutcome {
+    await inner.release(name, seat: seat)
+  }
+  func room(_ name: String) async -> RoomOutcome { await inner.room(name) }
+  func beginRound(_ name: String, now: Date) async -> RoomOutcome {
+    await inner.beginRound(name, now: now)
+  }
+  func close(_ name: String, at now: Date) async -> RoomOutcome {
+    await inner.close(name, at: now)
+  }
+  func applyBind(_ name: String, seat: String, bind: Room.Bind) async -> RoomOutcome {
+    _ = await inner.beginRound(name, now: Date())
+    return await inner.applyBind(name, seat: seat, bind: bind)
   }
 }

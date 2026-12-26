@@ -345,7 +345,9 @@ extension Tools {
       case .ok(let value):
         begun = value.room
       }
-      let bound = await bind(begun, to: snapshot, rooms: rooms)
+      var bound = await bind(begun, to: snapshot, rooms: rooms)
+      // Binding reads the room again, and another round may have begun by then.
+      bound.room.round = begun.round
       let text = bound.room.nudge
       let hidden = bound.room.isIndependent
       var nudged = 0
