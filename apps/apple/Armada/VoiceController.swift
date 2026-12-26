@@ -355,8 +355,12 @@ final class VoiceController {
     // the question exists rather than after.
     try? ensureProcess()
     let hints = recognitionHints()
+    let previous = starting
     starting = Task { [weak self] in
-      guard let self else { return }
+      // One start at a time: a start that was stood down closes what it opened, and must not
+      // close this question's microphone instead.
+      await previous?.value
+      guard let self, !Task.isCancelled else { return }
       do {
         // A microphone that stood by through the reply had the reply cancelled out of it. One
         // opened only now, after a spoken reply, waits out the last of the voice rather than
@@ -365,7 +369,10 @@ final class VoiceController {
           try await Task.sleep(for: Self.answerSettle)
         }
         try await capture.start(hints: hints)
+        // Stood down while the microphone was opening: `standDown` had nothing to close yet.
+        if Task.isCancelled { capture.cancel() }
       } catch {
+        guard !Task.isCancelled else { return }
         dispatch(.failure(error.localizedDescription))
       }
     }
