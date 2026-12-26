@@ -123,7 +123,8 @@ nonisolated struct ProjectsCapture: Sendable {
       index: .init(
         complete: ledger.firstPassDone, filesRead: progress?.filesDone,
         filesTotal: progress?.filesTotal,
-        earliestDay: ledger.earliestDay.flatMap { LocalDay.date($0, calendar: .current) }),
+        earliestDay: ledger.earliestDay.flatMap { LocalDay.date($0, calendar: .current) },
+        filesSkipped: ledger.filesSkipped),
       projects: rows)
   }
 

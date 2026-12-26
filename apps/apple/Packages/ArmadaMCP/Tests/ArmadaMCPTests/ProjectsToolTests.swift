@@ -100,6 +100,25 @@ struct ProjectsToolTests {
     #expect(result.structuredContent?["index"]?["complete"] == .bool(false))
   }
 
+  @Test("Transcripts that could not be read are counted, in both tools over the ledger")
+  func skipped() async throws {
+    let source = FakeFleetSource()
+    source.projectsFixture = FakeFleetSource.projects(skipped: 3)
+    source.skillsFixture = FakeFleetSource.skills(skipped: 1)
+    let table = Tools.table(
+      source: source, starter: FakeSessionStarter(), closer: FakeSessionCloser(),
+      sender: FakeMessageSender(), focuser: FakeSessionFocuser(), schedules: FakeScheduleStore())
+    let projects = await table.call(name: "armada_get_projects", arguments: [:], allowWrites: true)
+    #expect(
+      projects.text.hasPrefix("Armada could not read 3 transcripts, so totals leave them out."))
+    #expect(projects.structuredContent?["index"]?["filesSkipped"] == .int(3))
+    #expect(projects.structuredContent?["index"]?["complete"] == .bool(true))
+    let skills = await table.call(
+      name: "armada_get_skill_usage", arguments: [:], allowWrites: true)
+    #expect(skills.text.hasPrefix("Armada could not read 1 transcript, so totals leave it out."))
+    #expect(skills.structuredContent?["index"]?["filesSkipped"] == .int(1))
+  }
+
   @Test("The history's first day is this Mac's day, as armada_get_skill_usage gives it")
   func sinceIsLocal() async throws {
     let result = await call()

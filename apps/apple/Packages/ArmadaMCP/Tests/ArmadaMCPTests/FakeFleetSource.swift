@@ -68,7 +68,8 @@ final class FakeFleetSource: FleetSource, @unchecked Sendable {
   /// command used outside every project, and the built-in `/compact`. Each window holds the
   /// same uses scaled, 7d by 1, 30d by 2 and all by 3, so a filter on the wrong window shows.
   static func skills(
-    isEntitled: Bool = true, complete: Bool = true, tallies: [SkillsSnapshot.Tally]? = nil
+    isEntitled: Bool = true, complete: Bool = true, skipped: Int = 0,
+    tallies: [SkillsSnapshot.Tally]? = nil
   ) -> SkillsSnapshot {
     func tally(
       _ projectID: String?, _ accountID: String, _ skill: String, _ source: String,
@@ -97,7 +98,7 @@ final class FakeFleetSource: FleetSource, @unchecked Sendable {
       takenAt: now, isEntitled: isEntitled,
       index: .init(
         complete: complete, filesRead: complete ? nil : 412, filesTotal: complete ? nil : 2_290,
-        earliestDay: now.addingTimeInterval(-40 * 86_400)),
+        earliestDay: now.addingTimeInterval(-40 * 86_400), filesSkipped: skipped),
       projects: [
         .init(id: armadaProject, name: "armada", path: "/Users/me/armada"),
         .init(id: siteProject, name: "Armada site", path: "/Users/me/armada/web"),
@@ -107,13 +108,14 @@ final class FakeFleetSource: FleetSource, @unchecked Sendable {
   }
 
   static func projects(
-    isEntitled: Bool = true, complete: Bool = true, list: [ProjectsSnapshot.Project]? = nil
+    isEntitled: Bool = true, complete: Bool = true, skipped: Int = 0,
+    list: [ProjectsSnapshot.Project]? = nil
   ) -> ProjectsSnapshot {
     ProjectsSnapshot(
       takenAt: now, isEntitled: isEntitled,
       index: .init(
         complete: complete, filesRead: complete ? nil : 412, filesTotal: complete ? nil : 2_290,
-        earliestDay: now.addingTimeInterval(-40 * 86_400)),
+        earliestDay: now.addingTimeInterval(-40 * 86_400), filesSkipped: skipped),
       projects: list ?? [
         project(
           armadaProject, name: "armada", path: "/Users/me/armada",

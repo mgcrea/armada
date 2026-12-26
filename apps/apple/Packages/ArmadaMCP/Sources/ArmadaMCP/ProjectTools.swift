@@ -46,17 +46,12 @@ extension Tools {
           (single ? "" : "\(plural(shown.count, "project")). ")
           + named.joined(separator: "; ") + more + "."
       }
-      lede = stillReading(snapshot.index) + lede
+      lede = indexNote(snapshot.index) + lede
 
       return envelope(
         [
           "projects": .array(shown.map { projectRow($0, detailed: single) }),
-          "index": object([
-            "complete": .bool(snapshot.index.complete),
-            "filesRead": snapshot.index.filesRead.map { .int($0) },
-            "filesTotal": snapshot.index.filesTotal.map { .int($0) },
-            "since": snapshot.index.earliestDay.map { .string(localDay($0)) },
-          ]),
+          "index": indexRow(snapshot.index),
           "tokenNote": .string(
             "total adds fresh input, cache writes, cache reads and output. Codex reasoning is "
               + "already part of output."),
@@ -64,10 +59,25 @@ extension Tools {
     }
   }
 
+  /// How far the ledger has read, as both tools over it answer.
+  static func indexRow(_ index: ProjectsSnapshot.Index) -> JSONValue {
+    object([
+      "complete": .bool(index.complete),
+      "filesRead": index.filesRead.map { .int($0) },
+      "filesTotal": index.filesTotal.map { .int($0) },
+      "filesSkipped": index.filesSkipped > 0 ? .int(index.filesSkipped) : .none,
+      "since": index.earliestDay.map { .string(localDay($0)) },
+    ])
+  }
+
   /// "Armada is still reading older transcripts (412 of 2290 files), so totals are low. ", or
-  /// nothing once every transcript has been read.
-  static func stillReading(_ index: ProjectsSnapshot.Index) -> String {
-    guard !index.complete else { return "" }
+  /// how many transcripts could not be read, or nothing once every one has been.
+  static func indexNote(_ index: ProjectsSnapshot.Index) -> String {
+    guard !index.complete else {
+      guard index.filesSkipped > 0 else { return "" }
+      return "Armada could not read \(plural(index.filesSkipped, "transcript")), so totals leave "
+        + "\(index.filesSkipped == 1 ? "it" : "them") out. "
+    }
     let counted =
       if let read = index.filesRead, let total = index.filesTotal {
         " (\(read) of \(total) files)"

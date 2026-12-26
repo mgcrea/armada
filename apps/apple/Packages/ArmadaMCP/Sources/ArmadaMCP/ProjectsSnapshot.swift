@@ -32,12 +32,17 @@ public struct ProjectsSnapshot: Sendable {
     public let filesTotal: Int?
     /// The oldest day anything was counted for: where "all time" starts.
     public let earliestDay: Date?
+    /// Transcripts the last complete pass could not read. The totals leave them out.
+    public let filesSkipped: Int
 
-    public init(complete: Bool, filesRead: Int?, filesTotal: Int?, earliestDay: Date?) {
+    public init(
+      complete: Bool, filesRead: Int?, filesTotal: Int?, earliestDay: Date?, filesSkipped: Int = 0
+    ) {
       self.complete = complete
       self.filesRead = filesRead
       self.filesTotal = filesTotal
       self.earliestDay = earliestDay
+      self.filesSkipped = filesSkipped
     }
   }
 

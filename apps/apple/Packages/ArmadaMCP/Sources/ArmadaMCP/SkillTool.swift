@@ -102,7 +102,7 @@ extension Tools {
           "\(plural(shown.count, "skill")) used \(span): " + named.joined(separator: "; ") + more
           + "."
       }
-      lede = stillReading(snapshot.index) + lede
+      lede = indexNote(snapshot.index) + lede
 
       return envelope(
         object([
@@ -122,12 +122,7 @@ extension Tools {
               ]
             }),
           "builtinsHidden": .int(includeBuiltins ? 0 : builtins.count),
-          "index": object([
-            "complete": .bool(snapshot.index.complete),
-            "filesRead": snapshot.index.filesRead.map { .int($0) },
-            "filesTotal": snapshot.index.filesTotal.map { .int($0) },
-            "since": snapshot.index.earliestDay.map { .string(localDay($0)) },
-          ]),
+          "index": indexRow(snapshot.index),
           "note": "Claude Code only. Codex records no skill use of its own.",
         ]), takenAt: snapshot.takenAt, isEntitled: snapshot.isEntitled, lede: lede)
     }

@@ -324,6 +324,7 @@ actor UsageIndexer {
       var lastProgress = Date.distantPast
       var lastPublish = Date()
       var overBudget = false
+      var skipped = 0
 
       for (item, file) in work {
         if Task.isCancelled { break }
@@ -358,6 +359,7 @@ actor UsageIndexer {
           break
         } catch {
           // One unreadable file must not stop the pass; it is tried again next time.
+          skipped += 1
           Self.logger.error(
             "index skipped \(item.relativePath, privacy: .public): \(error.localizedDescription, privacy: .public)"
           )
@@ -371,6 +373,7 @@ actor UsageIndexer {
       if reachedEnd, !archiveOnly {
         try setMeta("first_pass_done", "1", db)
         try setMeta("skills_pass_done", "1", db)
+        try setMeta("files_skipped", String(skipped), db)
       }
       let snapshot = try buildSnapshot(db)
       let seconds = Date().timeIntervalSince(started)
@@ -782,7 +785,8 @@ actor UsageIndexer {
       generation: generation, rows: rows, sessions: sessions,
       earliestDay: rows.map(\.day).min(), firstPassDone: try meta("first_pass_done", db) == "1",
       skills: skills, skillsPassDone: try meta("skills_pass_done", db) == "1",
-      earliestSkillDay: skills.map(\.day).min())
+      earliestSkillDay: skills.map(\.day).min(),
+      filesSkipped: try meta("files_skipped", db).flatMap { Int($0) } ?? 0)
   }
 
   /// The newest `limit` uses of `skill` on or after `sinceDay`, newest first, read on a

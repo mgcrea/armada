@@ -163,6 +163,9 @@ nonisolated struct UsageLedgerSnapshot: Sendable {
   let skillsPassDone: Bool
   /// The oldest day a skill use was counted for.
   let earliestSkillDay: Int?
+  /// How many transcripts the last complete pass could not read. A pass completes without
+  /// them and tries them again next time, so this is what the totals leave out for now.
+  var filesSkipped = 0
 
   static let empty = UsageLedgerSnapshot(
     generation: 0, rows: [], sessions: [], earliestDay: nil, firstPassDone: false, skills: [],

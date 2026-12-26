@@ -52,7 +52,8 @@ nonisolated struct SkillsCapture: Sendable {
       index: .init(
         complete: ledger.firstPassDone && ledger.skillsPassDone,
         filesRead: progress?.filesDone, filesTotal: progress?.filesTotal,
-        earliestDay: ledger.earliestSkillDay.flatMap { LocalDay.date($0, calendar: .current) }),
+        earliestDay: ledger.earliestSkillDay.flatMap { LocalDay.date($0, calendar: .current) },
+        filesSkipped: ledger.filesSkipped),
       projects: projects.map { .init(id: $0.id, name: $0.displayName, path: $0.path) },
       accounts: accounts,
       tallies: tallies.map {

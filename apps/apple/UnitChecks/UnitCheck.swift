@@ -2484,6 +2484,17 @@ struct UnitCheck {
     let outputs = (0..<4).map { _ in pass()?.rows.reduce(0) { $0 + $1.tokens.output } }
     expectEqual(
       "and pass after pass counts its two messages once", outputs, [100, 100, 100, 100])
+    let locked = projects.appending(path: "-work-armada/s2.jsonl", directoryHint: .notDirectory)
+    write([claudeLine(id: "m3", session: "s2")], to: "-work-armada/s2.jsonl")
+    try? fileManager.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+    let short = pass()
+    check(
+      "a transcript that cannot be read is counted as skipped, and the pass still completes",
+      short?.filesSkipped == 1 && short?.firstPassDone == true)
+    expectEqual(
+      "the count outlives the app", blocking { await indexer.loadSnapshot() }?.filesSkipped, 1)
+    try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: locked.path)
+    expectEqual("and goes once the transcript reads", pass()?.filesSkipped, 0)
     unreadableFolders(root: root, calendar: calendar)
   }
 
