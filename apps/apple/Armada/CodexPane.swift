@@ -140,6 +140,12 @@ struct CodexPaneView: View {
             // land under a section header.
             proxy.scrollTo(target, anchor: .center)
           }
+          // A route that arrived while there was no list yet, before the first scan.
+          .onAppear {
+            guard let target = scrollTarget else { return }
+            scrollTarget = nil
+            proxy.scrollTo(target, anchor: .center)
+          }
         }
       }
     }
