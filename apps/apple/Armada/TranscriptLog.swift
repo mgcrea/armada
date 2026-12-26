@@ -491,8 +491,14 @@ nonisolated enum TranscriptLog {
   private static func notice(in line: Line, cap: Int) -> (text: String, full: Int)? {
     if let metadata = line.compactMetadata {
       let trigger = metadata.trigger ?? "compaction"
+      // Either figure can be missing, as `CompactionEvent` found of `postTokens`.
       let text =
-        "Compacted (\(trigger)): \(metadata.preTokens ?? 0) tokens became \(metadata.postTokens ?? 0)."
+        switch (metadata.preTokens, metadata.postTokens) {
+        case (let before?, let after?): "Compacted (\(trigger)): \(before) tokens became \(after)."
+        case (let before?, nil): "Compacted (\(trigger)) from \(before) tokens."
+        case (nil, let after?): "Compacted (\(trigger)) to \(after) tokens."
+        case (nil, nil): "Compacted (\(trigger))."
+        }
       return (text, text.utf8.count)
     }
     if let content = line.content { return cut(content, to: cap) }

@@ -289,6 +289,17 @@ struct UnitCheck {
     check(
       "and says what it did",
       boundary[0].text == "Compacted (manual): 497468 tokens became 17143.")
+    let unmeasured = [
+      #"{"type":"system","uuid":"c2","compactMetadata":{"trigger":"auto","preTokens":497468}}"#,
+      #"{"type":"system","uuid":"c3","compactMetadata":{"trigger":"auto","postTokens":17143}}"#,
+      #"{"type":"system","uuid":"c4","compactMetadata":{"trigger":"auto"}}"#,
+    ]
+    expectEqual(
+      "a figure the entry leaves out is not a zero", entries(unmeasured).map(\.text),
+      [
+        "Compacted (auto) from 497468 tokens.", "Compacted (auto) to 17143 tokens.",
+        "Compacted (auto).",
+      ])
 
     // The cut, which is the whole reason this file exists.
     let long = String(repeating: "x", count: 5_000)
