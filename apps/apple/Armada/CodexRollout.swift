@@ -253,6 +253,15 @@ nonisolated enum CodexRollout {
     return id.count == 36 && id.contains("-") ? id : nil
   }
 
+  /// When a session started, from its id: Codex's thread ids are UUIDv7, whose first 48 bits
+  /// are a millisecond timestamp. Nil for any other id.
+  static func startDate(ofSession id: String) -> Date? {
+    guard let uuid = UUID(uuidString: id)?.uuid, uuid.6 >> 4 == 7 else { return nil }
+    let milliseconds = [uuid.0, uuid.1, uuid.2, uuid.3, uuid.4, uuid.5]
+      .reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+    return Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+  }
+
   static func meta(at url: URL) -> CodexSessionMeta? {
     guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
     defer { try? handle.close() }

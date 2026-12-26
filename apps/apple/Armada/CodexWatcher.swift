@@ -201,7 +201,8 @@ final class CodexWatcher {
   /// The filesystem work, off the main actor.
   ///
   /// Bounded three ways, because this runs on every filesystem event in a busy
-  /// directory: at most `daysBack` day directories are listed, only files touched
+  /// directory: only the last `daysBack` day directories are listed, with those that locked
+  /// and already listed sessions started in, only files touched
   /// inside `recentWindow` (or holding a lock) are considered at all, and a file
   /// whose size has not changed since the last scan is not opened.
   nonisolated static func scan(
@@ -217,7 +218,8 @@ final class CodexWatcher {
     /// whether this pass already read it. See the fallback below the loop.
     var newestRollout: (url: URL, modified: Date, read: Bool)?
 
-    for day in home.dayDirectories(back: daysBack) {
+    // The known ones too, so a session that has just been closed still shows as ended.
+    for day in home.dayDirectories(back: daysBack, holding: locked.union(known.keys)) {
       let names =
         (try? fileManager.contentsOfDirectory(atPath: day.path(percentEncoded: false))) ?? []
       for name in names {

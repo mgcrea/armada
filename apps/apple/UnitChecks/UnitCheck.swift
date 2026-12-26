@@ -2137,6 +2137,37 @@ struct UnitCheck {
       return url
     }
 
+    // A thread id is a UUIDv7, so it holds the moment it was made and with it the day folder
+    // its rollout is filed under.
+    let home = CodexHome(base: directory)
+    let started = Date(timeIntervalSince1970: 1_790_000_000)
+    let old = String(format: "%012llx", UInt64(1_790_000_000_000))
+    let oldID = "\(old.prefix(8))-\(old.suffix(4))-7abc-8def-0123456789ab"
+    let calendar = Calendar.current
+    func dayFolder(_ date: Date) -> URL {
+      let parts = calendar.dateComponents([.year, .month, .day], from: date)
+      return home.sessionsDir.appending(
+        path: String(format: "%04d/%02d/%02d", parts.year!, parts.month!, parts.day!),
+        directoryHint: .isDirectory)
+    }
+    let later = started.addingTimeInterval(20 * 24 * 60 * 60)
+    for day in [started, later] {
+      try? FileManager.default.createDirectory(
+        at: dayFolder(day), withIntermediateDirectories: true)
+    }
+    func paths(_ ids: [String]) -> [String] {
+      home.dayDirectories(back: 7, holding: ids, from: later).map { $0.path(percentEncoded: false) }
+    }
+    let recent = dayFolder(later).path(percentEncoded: false)
+    expectEqual("only the last days are listed", paths([]), [recent])
+    expectEqual(
+      "and the day an older open session started", paths([oldID]),
+      [recent, dayFolder(started).path(percentEncoded: false)])
+    expectEqual(
+      "an id that is no UUIDv7 names no day",
+      paths(["", "zzzz", "not-a-uuid", oldID.replacingOccurrences(of: "-7abc", with: "-4abc")]),
+      [recent])
+
     let sessionID = "0199aaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
     let meta =
       #"{"timestamp":"2026-09-11T05:01:34.000Z","type":"session_meta","payload":{"id":"\#(sessionID)","cwd":"/work/armada","originator":"codex_cli_rs","cli_version":"0.40.0"}}"#

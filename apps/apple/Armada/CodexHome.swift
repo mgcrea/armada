@@ -154,13 +154,27 @@ nonisolated struct CodexHome: Sendable, Hashable {
   /// Enumerating the tree instead would work today and get slower every month:
   /// this Mac has 418 rollouts across six months of directories, and nothing
   /// prunes them.
-  func dayDirectories(back days: Int, from now: Date = .now) -> [URL] {
+  ///
+  /// **`ids` adds the days those sessions started on.** A session resumed or left open for
+  /// weeks keeps writing to the rollout in its first day's directory, and 5 of the 1,129 on
+  /// this Mac were last written more than a week after they started. The day either side
+  /// comes too, for a session started in another time zone.
+  func dayDirectories(
+    back days: Int, holding ids: some Sequence<String> = [], from now: Date = .now
+  ) -> [URL] {
     let calendar = Calendar.current
-    return (0...max(0, days)).compactMap { offset -> URL? in
-      guard let date = calendar.date(byAdding: .day, value: -offset, to: now) else { return nil }
+    let recent = (0...max(0, days)).compactMap {
+      calendar.date(byAdding: .day, value: -$0, to: now)
+    }
+    let starts = ids.compactMap(CodexRollout.startDate(ofSession:)).flatMap { start in
+      [0, -1, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+    var seen: Set<String> = []
+    return (recent + starts).compactMap { date -> URL? in
       let parts = calendar.dateComponents([.year, .month, .day], from: date)
       guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
       let path = String(format: "%04d/%02d/%02d", year, month, day)
+      guard seen.insert(path).inserted else { return nil }
       let url = sessionsDir.appending(path: path, directoryHint: .isDirectory)
       return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
     }
