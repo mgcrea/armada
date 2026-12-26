@@ -621,7 +621,7 @@ struct PaceFooter: View {
       Text(caption)
         .font(.caption)
         .foregroundStyle(.secondary)
-      Button("Adjust…") { AppDelegate.shared?.showSettings() }
+      Button("Adjust…") { AppDelegate.shared?.showSettings(.usage) }
         .buttonStyle(.link)
         .font(.caption)
       Spacer(minLength: 0)
