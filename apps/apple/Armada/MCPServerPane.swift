@@ -133,7 +133,7 @@ struct MCPServerPane: View {
       Toggle(isOn: $deliverMessages) {
         Text("Deliver messages to sessions")
         Text(
-          "Adds one hook to each Claude Code account's settings.json, so armada_send_message can put a message in front of a running session: an idle one starts a turn on it, a busy one reads it when its turn ends. The session sees it labelled as coming from an agent, not from you. Turning this off removes that hook and nothing else. Codex sessions cannot be reached."
+          "Adds one hook to each Claude Code account's settings.json, so armada_send_message can put a message in front of a running session: an idle one starts a turn on it, a busy one reads it when its turn ends. The session sees it labelled as coming from an agent, not from you. Turning this off removes that hook and nothing else. Open Codex threads and Grok Build sessions run headless can be messaged too, and need no hook."
         )
       }
       // Only turning it on needs the server and writes. Turning it off removes a hook from

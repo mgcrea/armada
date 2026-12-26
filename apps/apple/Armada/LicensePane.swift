@@ -157,7 +157,7 @@ struct LicensePane: View {
           + "paused.")
       row(
         "Nothing is lost. Your settings, bindings and recorded usage history stay exactly where "
-          + "they are, and Armada never touched your Claude or Codex folders to begin with.")
+          + "they are, and so do your sessions and everything your agents keep about them.")
       row("A key takes effect at once. Nothing needs restarting.")
     }
     .font(.caption).foregroundStyle(.secondary).padding(.top, 4)
