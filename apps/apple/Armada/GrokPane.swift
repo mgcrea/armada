@@ -175,6 +175,10 @@ struct GrokSummary: View {
             Spacer(minLength: 0)
           }
         }
+        .modifier(
+          SessionRowMenu(
+            host: nil, cwd: session.summary.cwd,
+            fork: ForkAvailability.grok(session, in: account).target))
       }
       if live.count > Self.visibleSessions {
         Text("and \(live.count - Self.visibleSessions) more")

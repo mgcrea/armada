@@ -237,6 +237,10 @@ struct AntigravitySessionRow: View {
           .lineLimit(1)
         HStack(spacing: 6) {
           Text(session.projectName)
+          if let build = BuildSlotMonitor.shared.entry(forSession: session.id) {
+            Text("·")
+            BuildSlotBadge(entry: build, now: now)
+          }
           if let model = session.model {
             Text("·")
             Text(model)
@@ -279,6 +283,9 @@ struct AntigravitySessionDetail: View {
             AntigravityStateDot(state: session.state)
             Text(session.state.label)
           }
+        }
+        if let build = BuildSlotMonitor.shared.entry(forSession: session.id) {
+          BuildSlotDetailLine(entry: build, now: now)
         }
         LabeledContent("Folder", value: session.cwd.isEmpty ? session.projectName : session.cwd)
         if let model = session.model {
