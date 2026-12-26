@@ -93,7 +93,7 @@ struct AccountPaneView: View {
         .frame(minWidth: 300, idealWidth: 340)
     }
     .navigationTitle(account.displayName)
-    .navigationSubtitle(subtitle)
+    .navigationSubtitle(account.sessionSummary)
     .toolbar {
       ToolbarItem(placement: .principal) {
         SessionListModePicker(mode: $mode)
@@ -375,12 +375,15 @@ struct AccountPaneView: View {
       selection = Set(ids)
     }
   }
+}
 
-  private var subtitle: String {
-    let count = account.sessions.sessions.count
+extension Account {
+  /// "Max · 3 sessions", or the count alone for an account with no plan to name.
+  var sessionSummary: String {
+    let count = self.sessions.sessions.count
     let sessions = count == 1 ? "1 session" : "\(count) sessions"
-    guard let plan = account.planLabel else { return sessions }
-    return "\(plan) · \(sessions)"
+    guard let planLabel else { return sessions }
+    return "\(planLabel) · \(sessions)"
   }
 }
 

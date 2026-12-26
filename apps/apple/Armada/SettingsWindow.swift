@@ -429,9 +429,7 @@ struct GeneralPane: View {
             }
           } label: {
             Text(account.displayName)
-            Text(
-              account.planLabel.map { "\($0) · \(account.sessions.sessions.count) sessions" }
-                ?? "\(account.sessions.sessions.count) sessions")
+            Text(account.sessionSummary)
           }
         }
         if accounts.all.isEmpty {
