@@ -2209,6 +2209,20 @@ struct UnitCheck {
       refusalOnlyTail?.rateLimits == nil
         && refusalOnlyTail?.refusalAt == UsageSnapshot.parseTimestamp("2026-11-27T16:30:45.255Z"))
 
+    func counted(_ total: Int, _ second: Int, limits: String) -> String {
+      #"{"timestamp":"2026-11-27T16:40:0\#(second).000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":\#(total)}},"rate_limits":\#(limits)}}"#
+    }
+    let spent = #"{"primary":{"used_percent":96.0,"window_minutes":300,"resets_at":1795798786}}"#
+    let unlimited = #"{"limit_id":"premium","primary":null,"secondary":null}"#
+    let totals = CodexRollout.tail(
+      at: write(
+        "totals.jsonl",
+        [counted(100, 1, limits: spent), counted(200, 2, limits: unlimited)]
+          .joined(separator: "\n") + "\n"))
+    check(
+      "the newest token total stands when only an older event has limits",
+      totals?.totalTokens == 200 && totals?.rateLimits?.window(.fiveHour)?.utilization == 96)
+
     let sevenDaySaturated = CodexRateLimits(
       primary: CodexWindow(
         usage: UsageWindow(utilization: 12, resetsAt: Date(timeIntervalSince1970: 1_795_798_786)),

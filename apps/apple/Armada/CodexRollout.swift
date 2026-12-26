@@ -346,7 +346,8 @@ nonisolated enum CodexRollout {
         // side by side in `info` and only one of them is the window's occupancy. See
         // `CodexContext`.
         let usage = info?["total_token_usage"] as? [String: Any]
-        totalTokens = usage?["total_tokens"] as? Int
+        // The newest one that has it: the loop goes on to an older event for its limits.
+        if totalTokens == nil { totalTokens = usage?["total_tokens"] as? Int }
       }
 
       if lastEventType != nil, rateLimits != nil { break }
