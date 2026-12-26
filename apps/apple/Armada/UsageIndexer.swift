@@ -142,7 +142,7 @@ actor UsageIndexer {
     let skillsStale: Bool
     let replaces: Int64?
 
-    /// The `Source.id` it was listed under, which the fold check looks for in `listed`: an
+    /// The `Source.id` it was listed under, which the fold check looks for in `Listing`: an
     /// archive file is gone only when the archive could be listed, never when it is unmounted.
     var listing: String {
       key.hasPrefix(Source.archiveKeyPrefix) ? "~a|" + source : source
@@ -274,7 +274,8 @@ actor UsageIndexer {
     let started = Date()
     do {
       let stored = try loadFiles(db)
-      let (items, listed) = Self.enumerate(sources)
+      let listing = Self.enumerate(sources)
+      let items = listing.items
 
       var work: [(item: FileItem, stored: StoredFile?)] = []
       var present: Set<String> = []
@@ -300,9 +301,7 @@ actor UsageIndexer {
         work.append((item, file))
       }
       for (identity, file) in stored where !present.contains(identity) {
-        // Only under a root this pass could list: a folder that failed to open says nothing
-        // about whether the files in it are gone.
-        guard listed.contains(file.listing) else { continue }
+        guard listing.covers(file.path, in: file.listing) else { continue }
         try fold(file, db)
       }
       try db.commit()
@@ -955,32 +954,65 @@ actor UsageIndexer {
 
   // MARK: - Finding files
 
-  nonisolated static func enumerate(_ sources: [Source]) -> (items: [FileItem], listed: Set<String>)
-  {
+  /// What a pass found on disk, and where it could not look.
+  nonisolated struct Listing: Sendable {
+    fileprivate(set) var items: [FileItem] = []
+    /// The `Source.id` of each root that could be listed.
+    fileprivate(set) var roots: Set<String> = []
+    /// Folders below those roots that exist and could not be, by `Source.id`, each relative
+    /// to its root and ending in a slash.
+    fileprivate(set) var unread: [String: [String]] = [:]
+
+    /// Whether this pass would have found the file at `path` if it were still there: a
+    /// folder that failed to open says nothing about whether the files in it are gone.
+    func covers(_ path: String, in source: String) -> Bool {
+      roots.contains(source) && !(unread[source] ?? []).contains { path.hasPrefix($0) }
+    }
+  }
+
+  /// The names in a folder. One that is not there, or is not a folder, holds nothing; one
+  /// that fails for any other reason is noted in `listing.unread` under `relative`.
+  private nonisolated static func names(
+    in folder: URL, relative: String, source: Source, listing: inout Listing
+  ) -> [String] {
+    do {
+      return try FileManager.default.contentsOfDirectory(
+        atPath: folder.path(percentEncoded: false))
+    } catch {
+      if !isAbsence(error) { listing.unread[source.id, default: []].append(relative + "/") }
+      return []
+    }
+  }
+
+  /// Foundation's error for a missing folder wraps an `OSStatus` on one call and `ENOENT` on
+  /// another, so it is told by its own code. A file where a folder was looked for has none.
+  private nonisolated static func isAbsence(_ error: Error) -> Bool {
+    if (error as? CocoaError)?.code == .fileReadNoSuchFile { return true }
+    let cause = (error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError
+    return cause?.domain == NSPOSIXErrorDomain && cause?.code == Int(ENOTDIR)
+  }
+
+  nonisolated static func enumerate(_ sources: [Source]) -> Listing {
     let fileManager = FileManager.default
     var codex: [FileItem] = []
     var mains: [FileItem] = []
     var subagents: [FileItem] = []
     var archiveMains: [FileItem] = []
     var archiveSubagents: [FileItem] = []
-    var listed: Set<String> = []
+    var listing = Listing()
 
     for source in sources {
       switch source.vendor {
       case .claude:
         let root = source.root.path(percentEncoded: false)
         guard let folders = try? fileManager.contentsOfDirectory(atPath: root) else { continue }
-        listed.insert(source.id)
+        listing.roots.insert(source.id)
         // An archive copy is keyed apart from the live one, and read after every live file,
         // so a use both hold is the live file's.
         let prefix = source.skillsOnly ? Source.archiveKeyPrefix : ""
         for folder in folders {
           let folderURL = source.root.appending(path: folder, directoryHint: .isDirectory)
-          guard
-            let names = try? fileManager.contentsOfDirectory(
-              atPath: folderURL.path(percentEncoded: false))
-          else { continue }
-          for name in names {
+          for name in names(in: folderURL, relative: folder, source: source, listing: &listing) {
             if name.hasSuffix(".jsonl") {
               let item = file(
                 source, key: prefix + name.dropLast(".jsonl".count),
@@ -993,10 +1025,9 @@ actor UsageIndexer {
               // A session's own folder, which holds its subagents' transcripts.
               let agentsURL = folderURL.appending(path: name, directoryHint: .isDirectory)
                 .appending(path: "subagents", directoryHint: .isDirectory)
-              guard
-                let agents = try? fileManager.contentsOfDirectory(
-                  atPath: agentsURL.path(percentEncoded: false))
-              else { continue }
+              let agents = names(
+                in: agentsURL, relative: "\(folder)/\(name)/subagents", source: source,
+                listing: &listing)
               for agent in agents where agent.hasPrefix("agent-") && agent.hasSuffix(".jsonl") {
                 let item = file(
                   source, key: "\(prefix)\(name)/\(agent.dropLast(".jsonl".count))",
@@ -1019,13 +1050,20 @@ actor UsageIndexer {
         if source.skillsOnly { continue }
         let sessions = source.root.appending(path: "sessions", directoryHint: .isDirectory)
         var isDirectory: ObjCBool = false
+        var isWhole = true
         if fileManager.fileExists(
           atPath: sessions.path(percentEncoded: false), isDirectory: &isDirectory),
           isDirectory.boolValue,
-          let walker = fileManager.enumerator(atPath: sessions.path(percentEncoded: false))
+          let walker = fileManager.enumerator(
+            at: sessions, includingPropertiesForKeys: nil, options: .producesRelativePathURLs,
+            errorHandler: { _, error in
+              if !isAbsence(error) { isWhole = false }
+              return true
+            })
         {
-          listed.insert(source.id)
-          for case let relative as String in walker {
+          listing.roots.insert(source.id)
+          for case let url as URL in walker {
+            let relative = url.relativePath
             let name = (relative as NSString).lastPathComponent
             guard name.hasPrefix("rollout-"), name.hasSuffix(".jsonl") else { continue }
             let item = file(
@@ -1034,10 +1072,12 @@ actor UsageIndexer {
               relative: "sessions/\(relative)", parent: nil)
             if let item { codex.append(item) }
           }
+          // Which day failed is not worth telling apart: the next whole walk folds the rest.
+          if !isWhole { listing.unread[source.id, default: []].append("sessions/") }
         }
         let archived = source.root.appending(path: "archived_sessions", directoryHint: .isDirectory)
-        let archivedNames =
-          (try? fileManager.contentsOfDirectory(atPath: archived.path(percentEncoded: false))) ?? []
+        let archivedNames = names(
+          in: archived, relative: "archived_sessions", source: source, listing: &listing)
         for name in archivedNames where name.hasPrefix("rollout-") && name.hasSuffix(".jsonl") {
           let item = file(
             source, key: CodexRollout.sessionId(fromFilename: name) ?? name,
@@ -1053,9 +1093,9 @@ actor UsageIndexer {
     subagents.sort { $0.mtime > $1.mtime }
     archiveMains.sort { $0.mtime > $1.mtime }
     archiveSubagents.sort { $0.mtime > $1.mtime }
-    return (
-      onePerIdentity(codex + mains + subagents + archiveMains + archiveSubagents), listed
-    )
+    listing.items = onePerIdentity(
+      codex + mains + subagents + archiveMains + archiveSubagents)
+    return listing
   }
 
   /// One file per identity, the largest, in the order given.

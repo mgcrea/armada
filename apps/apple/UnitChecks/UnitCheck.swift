@@ -2402,6 +2402,70 @@ struct UnitCheck {
     let outputs = (0..<4).map { _ in pass()?.rows.reduce(0) { $0 + $1.tokens.output } }
     expectEqual(
       "and pass after pass counts its two messages once", outputs, [100, 100, 100, 100])
+    unreadableFolders(root: root, calendar: calendar)
+  }
+
+  /// A folder that exists and cannot be listed says nothing about the files in it, so none
+  /// of them folds; one that is gone takes its files with it.
+  static func unreadableFolders(root: URL, calendar: Calendar) {
+    let fileManager = FileManager.default
+    let claudeRoot = root.appending(path: "unreadable/projects", directoryHint: .isDirectory)
+    let codexHome = root.appending(path: "unreadable/codex", directoryHint: .isDirectory)
+    func write(_ line: String, to url: URL) {
+      try? fileManager.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try? ndjson([line]).write(to: url)
+    }
+    func rollout(_ id: String) -> String { "rollout-2026-09-14T10-00-00-\(id).jsonl" }
+    write(claudeLine(id: "u1", session: "u1"), to: claudeRoot.appending(path: "-work-a/u1.jsonl"))
+    write(claudeLine(id: "u2", session: "u2"), to: claudeRoot.appending(path: "-work-b/u2.jsonl"))
+    write(
+      claudeLine(id: "u3", session: "u1"),
+      to: claudeRoot.appending(path: "-work-b/u2/subagents/agent-x.jsonl"))
+    let day = codexHome.appending(path: "sessions/2026/09/14", directoryHint: .isDirectory)
+    let archived = codexHome.appending(path: "archived_sessions", directoryHint: .isDirectory)
+    write(
+      codexTokens(10, cached: 0, output: 5, at: "2026-09-14T10:00:00.000Z"),
+      to: day.appending(path: rollout("c1")))
+    write(
+      codexTokens(20, cached: 0, output: 7, at: "2026-09-14T11:00:00.000Z"),
+      to: archived.appending(path: rollout("c2")))
+
+    let url = root.appending(path: "unreadable.sqlite")
+    let indexer = UsageIndexer(url: url)
+    let sources = [
+      UsageIndexer.Source(account: "me", vendor: .claude, root: claudeRoot),
+      UsageIndexer.Source(account: "codex", vendor: .codex, root: codexHome),
+    ]
+    func paths() -> [String] {
+      _ = blocking {
+        await indexer.runPass(
+          sources: sources, calendar: calendar, progress: { _ in }, publish: { _ in })
+      }
+      return ledgerColumn(url, "SELECT path FROM files ORDER BY path")
+    }
+    func locked(_ folder: URL) -> [String] {
+      let path = folder.path(percentEncoded: false)
+      _ = chmod(path, 0)
+      defer { _ = chmod(path, 0o755) }
+      return paths()
+    }
+    let all = paths()
+    expectEqual("five files are read", all.count, 5)
+    let folders = [
+      ("a project folder", claudeRoot.appending(path: "-work-b")),
+      ("a subagents folder", claudeRoot.appending(path: "-work-b/u2/subagents")),
+      ("a day of rollouts", day), ("the sessions folder", codexHome.appending(path: "sessions")),
+      ("the archived rollouts", archived),
+    ]
+    for (name, folder) in folders {
+      expectEqual("\(name) that cannot be listed folds nothing", locked(folder), all)
+    }
+    try? fileManager.removeItem(at: claudeRoot.appending(path: "-work-b"))
+    try? fileManager.removeItem(at: archived)
+    expectEqual(
+      "and folders that are gone fold their files", paths(),
+      ["-work-a/u1.jsonl", "sessions/2026/09/14/" + rollout("c1")])
   }
 
   /// The ledger as it stood at schema 1, before skills were counted.
