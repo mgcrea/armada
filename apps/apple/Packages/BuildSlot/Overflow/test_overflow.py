@@ -49,6 +49,14 @@ class OverflowTests(unittest.TestCase):
             run.assert_called_once_with("shim", ["shim", "--as", "swift", "test", "--skip-build"])
             self.assertEqual(os.environ["ARMADA_BUILD_MODE"], "local")
 
+    def test_link_loop_falls_back(self):
+        (self.package / "Sources/loop").symlink_to("loop")
+        with patch.dict(os.environ), patch.object(os, "execv", side_effect=SystemExit) as run:
+            with self.assertRaises(SystemExit):
+                o.client("shim", self.settings, "swift",
+                         ["test", "--package-path", str(self.package)])
+            run.assert_called_once()
+
     def test_invalid_host(self):
         for host in ("-oProxyCommand=foo", "a;echo", "mini/foo", "", "user@host"):
             with self.assertRaises(ValueError):

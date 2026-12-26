@@ -255,7 +255,8 @@ def client(binary, config, tool, args):
                 sys.stdout.buffer.write(line.replace(remote.encode(), os.fsencode(root)))
                 sys.stdout.buffer.flush()
             return ssh.wait()
-    except (OSError, ValueError, KeyError, TypeError, sp.SubprocessError) as error:
+    # RuntimeError is what Path.resolve() raises on a link that loops.
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, sp.SubprocessError) as error:
         signal.alarm(0)
         if committed:
             print(f"[armada] remote transport failed: {error}", file=sys.stderr)
