@@ -422,6 +422,18 @@ struct RoomTests {
     #expect(RoomMarker.contains("cafebabe", inFile: path, vendor: .claude))
   }
 
+  @Test("A transcript that could not be read is read again, at the size it had")
+  func markerUnreadable() throws {
+    let path = try transcript([
+      ["type": "user", "message": ["role": "user", "content": brief("cafebabe")]]
+    ])
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    #expect(chmod(path, 0) == 0)
+    #expect(!RoomMarker.contains("cafebabe", inFile: path, vendor: .claude))
+    #expect(chmod(path, 0o600) == 0)
+    #expect(RoomMarker.contains("cafebabe", inFile: path, vendor: .claude))
+  }
+
   @Test("An Antigravity seat matches inside its USER_REQUEST")
   func markerAntigravity() throws {
     let file = try transcript([

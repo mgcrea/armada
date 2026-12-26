@@ -654,7 +654,10 @@ public enum RoomMarker {
     if let cached = cache.withLock({ $0[path] }) { return cached }
     let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? UInt64) ?? nil
     if let size, empty.withLock({ $0[path] }) == size { return nil }
-    guard let found = scan(path, vendor: vendor) else {
+    let scanned: String?
+    // One that could not be read says nothing, and is tried again.
+    do { scanned = try scan(path, vendor: vendor) } catch { return nil }
+    guard let found = scanned else {
       if let size {
         empty.withLock { empty in
           if empty.count >= maxCached { empty.removeAll(keepingCapacity: true) }
@@ -673,13 +676,13 @@ public enum RoomMarker {
   /// The first user entry `TranscriptTail` reads in the first `limit` bytes. A last line with no
   /// newline is tried too: it fails to decode while it is being written, and is read again on
   /// the next pass.
-  static func scan(_ path: String, vendor: TranscriptTail.Vendor) -> String? {
-    guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+  static func scan(_ path: String, vendor: TranscriptTail.Vendor) throws -> String? {
+    let handle = try FileHandle(forReadingFrom: URL(filePath: path))
     defer { try? handle.close() }
     var buffer = Data()
     var consumed = 0
     while consumed < limit {
-      guard let data = try? handle.read(upToCount: min(chunk, limit - consumed)), !data.isEmpty
+      guard let data = try handle.read(upToCount: min(chunk, limit - consumed)), !data.isEmpty
       else { break }
       consumed += data.count
       buffer.append(data)
