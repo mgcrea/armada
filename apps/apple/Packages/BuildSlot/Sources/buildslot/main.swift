@@ -50,7 +50,8 @@ func queueAndRun(
 
   let held = Acquirer.acquire(tool: tool, argv: argv, paths: paths) {
     let mode = environment["ARMADA_BUILD_MODE"] ?? "auto"
-    guard viaShim, mode == "auto" || mode == "verify",
+    // Apple's own only: the worker is matched against it, and runs its own.
+    guard viaShim, executable == "/usr/bin/\(tool)", mode == "auto" || mode == "verify",
       arguments.first == "test"
         || (tool == "xcodebuild" && mode == "verify" && arguments.first == "build"),
       RemoteBuildSettings.load().enabled

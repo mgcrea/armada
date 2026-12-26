@@ -52,7 +52,10 @@ struct BinaryTests {
     /// Kept so the folder holding this run's output outlives it.
     private let sandbox: Sandbox
 
-    init(_ arguments: [String], sandbox: Sandbox, cwd: String? = nil) {
+    init(
+      _ arguments: [String], sandbox: Sandbox, cwd: String? = nil,
+      binary: String = BinaryTests.binary
+    ) {
       self.sandbox = sandbox
       let id = UUID().uuidString
       stdoutPath = sandbox.path("out-\(id)")
@@ -80,12 +83,12 @@ struct BinaryTests {
       posix_spawnattr_setflags(
         &attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
 
-      let argv = ([BinaryTests.binary] + arguments).map { strdup($0) } + [nil]
+      let argv = ([binary] + arguments).map { strdup($0) } + [nil]
       defer { for pointer in argv { free(pointer) } }
       let envp = sandbox.environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
       defer { for pointer in envp { free(pointer) } }
       var pid: pid_t = 0
-      let result = posix_spawn(&pid, BinaryTests.binary, &actions, &attributes, argv, envp)
+      let result = posix_spawn(&pid, binary, &actions, &attributes, argv, envp)
       precondition(result == 0, "posix_spawn: \(String(cString: strerror(result)))")
       self.pid = pid
     }
@@ -208,6 +211,39 @@ struct BinaryTests {
     kill(-a.pid, SIGKILL)
     #expect(b.wait())
     #expect(b.exitCode == 0)
+  }
+
+  /// The worker is matched against `/usr/bin/swift` and runs its own, so a `swift` from
+  /// anywhere else on `PATH` has to wait for a slot here.
+  @Test func anotherToolchainIsNeverOfferedToTheWorker() throws {
+    let sandbox = Sandbox()
+    let files = FileManager.default
+    for folder in ["app/Helpers", "app/Resources", "toolchain"] {
+      try files.createDirectory(atPath: sandbox.path(folder), withIntermediateDirectories: true)
+    }
+    let binary = sandbox.path("app/Helpers/buildslot")
+    try files.copyItem(atPath: Self.binary, toPath: binary)
+    try Data("print('offered')".utf8).write(
+      to: URL(fileURLWithPath: sandbox.path("app/Resources/overflow.py")))
+    try Data(#"{"enabled":true,"host":"mini","packages":[],"projects":[]}"#.utf8).write(
+      to: URL(fileURLWithPath: sandbox.path("remote.json")))
+    let swift = sandbox.path("toolchain/swift")
+    try Data("#!/bin/sh\necho local\n".utf8).write(to: URL(fileURLWithPath: swift))
+    try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: swift)
+    sandbox.environment["ARMADA_BUILD_MODE"] = nil
+
+    let a = try holder("sleep 30", sandbox: sandbox)
+    sandbox.environment["PATH"] = "/usr/bin:/bin"
+    let apple = Run(["--as", "swift", "test"], sandbox: sandbox, binary: binary)
+    #expect(apple.wait())
+    #expect(apple.stdout == "offered\n")
+
+    sandbox.environment["PATH"] = "\(sandbox.path("toolchain")):/usr/bin:/bin"
+    let other = Run(["--as", "swift", "test"], sandbox: sandbox, binary: binary)
+    #expect(until { other.poll() || other.stderr.contains("waiting for a slot") })
+    kill(-a.pid, SIGKILL)
+    #expect(other.wait())
+    #expect(other.stdout == "local\n")
   }
 
   @Test func testHostInHoldersCheckoutPassesThrough() throws {
