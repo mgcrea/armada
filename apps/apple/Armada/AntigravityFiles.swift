@@ -357,11 +357,18 @@ nonisolated enum AntigravityFiles {
     /// that length — kept consistent over time for `WeeklyChart` and `UsageHistory` so the
     /// charted curve does not jump between pools.
     func primaryWindow(_ length: UsageWindowLength) -> UsageWindow? {
+      primaryBucket(length)?.window
+    }
+
+    private func primaryBucket(_ length: UsageWindowLength) -> Bucket? {
       let preferredID = length == .fiveHour ? "gemini-5h" : "gemini-weekly"
-      if let preferred = buckets.first(where: { $0.id == preferredID }) {
-        return preferred.window
-      }
-      return buckets.first { $0.length == length }?.window
+      return buckets.first { $0.id == preferredID } ?? buckets.first { $0.length == length }
+    }
+
+    /// The buckets `asSnapshot` leaves out: the partner models' pool beside Gemini's.
+    var otherBuckets: [Bucket] {
+      let shown = [UsageWindowLength.fiveHour, .sevenDay].compactMap { primaryBucket($0)?.id }
+      return buckets.filter { !shown.contains($0.id) }
     }
 
     /// The bucket matching a `MenuBarLimit` entry (by window length and group name, or the

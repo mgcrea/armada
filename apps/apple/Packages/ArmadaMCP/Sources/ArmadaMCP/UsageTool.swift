@@ -11,7 +11,8 @@ extension Tools {
         title: "Plan limits",
         description:
           "Each account's 5-hour and 7-day windows: how much is used, when each resets, how "
-          + "old the figure is and where it came from, plus Claude Code's per-model windows. "
+          + "old the figure is and where it came from, plus Claude Code's per-model windows and "
+          + "Antigravity's partner models. "
           + "Accounts share nothing, so never add two together.",
         properties: [
           "account": [
@@ -61,11 +62,20 @@ extension Tools {
           ]))
         lines.append("\(account.name) (Grok Build): \(usageLine(account.usage, now: now))")
       }
+      for account in snapshot.antigravity where matches(account.id, account.name) {
+        entries.append(
+          object([
+            "id": .string(account.id), "vendor": "antigravity", "name": .string(account.name),
+            "plan": account.plan.map(JSONValue.string),
+            "usage": usage(account.usage, now: now),
+          ]))
+        lines.append("\(account.name) (Gemini models): \(usageLine(account.usage, now: now))")
+      }
 
       if let query, entries.isEmpty {
         let known =
           (snapshot.claude.map(\.name) + snapshot.codex.map(\.name)
-          + snapshot.grok.map(\.name))
+          + snapshot.grok.map(\.name) + snapshot.antigravity.map(\.name))
           .joined(separator: ", ")
         return .failure(
           "No account matches \"\(query)\". "
@@ -76,8 +86,8 @@ extension Tools {
           "accounts": .array(entries),
           "sources": [
             "live": .string(
-              "Asked of the account a moment ago: by Claude Code, or by Grok Build for its "
-                + "weekly allowance."),
+              "Asked of the account a moment ago: by Claude Code, by Grok Build for its weekly "
+                + "allowance, or by Antigravity CLI."),
             "cache": .string(
               "Copied down by Claude Code whenever it last refreshed. Mind the age."),
             "sessionLog": .string(

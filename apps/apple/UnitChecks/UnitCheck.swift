@@ -2084,6 +2084,9 @@ struct UnitCheck {
         && agyLimits?.primaryWindow(.sevenDay)?.utilization == 4
         && agyLimits?.asSnapshot.sevenDay?.utilization == 4
         && agyLimits?.asSnapshot.source == .antigravity)
+    expectEqual(
+      "the pools the main windows leave out are the partner models'",
+      agyLimits?.otherBuckets.map(\.id), ["3p-5h", "3p-weekly"])
     let afterFiveHour = UsageSnapshot.parseTimestamp("2026-11-27T18:00:00Z")!
     let rolledFiveHour = agyLimits?.peakWindow(.fiveHour, at: afterFiveHour)
     check(
@@ -2103,6 +2106,13 @@ struct UnitCheck {
       "peak follows the pool whose window is still open",
       open?.utilization == 40
         && open?.resetsAt == UsageSnapshot.parseTimestamp("2026-11-27T20:00:00Z"))
+    let partnerOnly = AntigravityFiles.limits(
+      Data(#"{"quota":{"3p-5h":{"remaining_fraction":0.5,"reset_in_seconds":300}}}"#.utf8),
+      observedAt: now)
+    check(
+      "a pool that stands in for Gemini's is not listed twice",
+      partnerOnly?.primaryWindow(.fiveHour)?.utilization == 50
+        && partnerOnly?.otherBuckets.isEmpty == true)
     let bare = AntigravityFiles.limits(
       Data(
         #"{"quota":{"gemini-5h":{"remaining_fraction":0.5,"reset_in_seconds":300}}}"#.utf8),

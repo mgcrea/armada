@@ -293,15 +293,23 @@ public struct FleetSnapshot: Sendable {
     }
   }
 
-  /// The Antigravity CLI home. No plan and no usage: `agy` writes neither to disk.
+  /// The Antigravity CLI home. `agy` writes neither plan nor usage to disk: Armada asks it.
   public struct AntigravityAccount: Sendable {
     public let id: String
     public let name: String
+    public let plan: String?
+    /// The windows are Gemini's. The partner models have a pool of their own, in `limits`.
+    public let usage: Usage?
     public let sessions: [AntigravitySession]
 
-    public init(id: String, name: String, sessions: [AntigravitySession]) {
+    public init(
+      id: String, name: String, plan: String? = nil, usage: Usage? = nil,
+      sessions: [AntigravitySession]
+    ) {
       self.id = id
       self.name = name
+      self.plan = plan
+      self.usage = usage
       self.sessions = sessions
     }
   }

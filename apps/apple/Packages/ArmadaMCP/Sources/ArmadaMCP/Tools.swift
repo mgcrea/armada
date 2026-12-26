@@ -86,7 +86,8 @@ public enum Tools {
     attention, which is why armada_needs_attention leaves both out. A Grok Build session run \
     headless (`headless: true`) is listed while it writes, and ends when its turn does.
     - Antigravity (vendor `antigravity`) uses the same states as Codex and Grok Build (working, \
-    awaitingInput, ended), and Armada reads no usage or limits for it yet.
+    awaitingInput, ended). Its 5-hour and 7-day windows are the Gemini models'; `limits` holds \
+    the partner models' own.
     - `waitingFor` is display text. Quote it rather than interpreting it.
     - A null `usage` means Armada has not read that account's limits yet, unless \
     `usageUnavailable` is set. It is not zero use. A Claude Code account with \

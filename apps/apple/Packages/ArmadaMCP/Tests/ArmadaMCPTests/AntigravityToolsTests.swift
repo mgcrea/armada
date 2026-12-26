@@ -37,7 +37,18 @@ struct AntigravityToolsTests {
         takenAt: FakeFleetSource.now, isEntitled: true, claude: [], codex: [],
         antigravity: [
           FleetSnapshot.AntigravityAccount(
-            id: "/Users/me/.gemini/antigravity-cli", name: "Antigravity",
+            id: "/Users/me/.gemini/antigravity-cli", name: "Antigravity", plan: "Google AI Pro",
+            usage: .init(
+              fiveHour: .init(
+                utilization: 14, resetsAt: FakeFleetSource.now.addingTimeInterval(3_600),
+                refusedAt: nil),
+              sevenDay: .init(utilization: 4, resetsAt: nil, refusedAt: nil),
+              limits: [
+                .init(
+                  title: "Partner models", subtitle: "7 days", percent: 58, resetsAt: nil,
+                  isActive: false)
+              ],
+              fetchedAt: FakeFleetSource.now, source: "live"),
             sessions: [
               session(
                 working, name: "Read README.md", state: "working", pid: 41_002,
@@ -75,6 +86,24 @@ struct AntigravityToolsTests {
     #expect(all.structuredContent?["sessions"]?.arrayValue?.count == 3)
     let none = await call("armada_get_fleet", ["vendor": "grok"])
     #expect(none.structuredContent?["sessions"]?.arrayValue?.isEmpty == true)
+  }
+
+  @Test("Its plan and limits are answered: Gemini's windows, and the partner models beside them")
+  func usage() async throws {
+    let result = await call("armada_get_usage", ["account": "Antigravity"])
+    #expect(!result.isError)
+    let account = try #require(result.structuredContent?["accounts"]?[0])
+    #expect(account["vendor"] == "antigravity")
+    #expect(account["plan"] == "Google AI Pro")
+    #expect(account["usage"]?["fiveHour"]?["utilization"] == .int(14))
+    #expect(account["usage"]?["sevenDay"]?["utilization"] == .int(4))
+    #expect(account["usage"]?["limits"]?[0]?["title"] == "Partner models")
+    #expect(account["usage"]?["limits"]?[0]?["percent"] == .int(58))
+    #expect(result.text.contains("Antigravity (Gemini models): 5h 14%, resets in 1h"))
+    let fleet = await call("armada_get_fleet")
+    #expect(fleet.structuredContent?["accounts"]?[0]?["plan"] == "Google AI Pro")
+    let unknown = await call("armada_get_usage", ["account": "nobody"])
+    #expect(unknown.isError && unknown.text.contains("Accounts: Antigravity."))
   }
 
   @Test("What needs the person leaves an Antigravity session awaiting input out")

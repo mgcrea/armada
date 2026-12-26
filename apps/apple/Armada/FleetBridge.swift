@@ -73,7 +73,7 @@ nonisolated struct FleetBridge: FleetSource {
       claude: Accounts.shared.all.map { claude($0, now: now) },
       codex: CodexAccounts.shared.all.map { codex($0, now: now) },
       grok: GrokAccounts.shared.all.map { grok($0, now: now) },
-      antigravity: AntigravityAccounts.shared.all.map(antigravity))
+      antigravity: AntigravityAccounts.shared.all.map { antigravity($0, now: now) })
   }
 
   // MARK: - Claude Code
@@ -229,12 +229,27 @@ nonisolated struct FleetBridge: FleetSource {
   // MARK: - Antigravity CLI
 
   @MainActor
-  private static func antigravity(_ account: AntigravityAccount)
+  private static func antigravity(_ account: AntigravityAccount, now: Date)
     -> FleetSnapshot.AntigravityAccount
   {
     FleetSnapshot.AntigravityAccount(
-      id: account.id, name: account.displayName,
+      id: account.id, name: account.displayName, plan: account.planLabel,
+      usage: account.usage.map { antigravityUsage($0, now: now) },
       sessions: account.sessions.sessions.map(antigravitySession))
+  }
+
+  private static func antigravityUsage(_ limits: AntigravityFiles.Limits, now: Date)
+    -> FleetSnapshot.Usage
+  {
+    let main = usage(limits.asSnapshot, correctedBy: nil, now: now)
+    return FleetSnapshot.Usage(
+      fiveHour: main.fiveHour, sevenDay: main.sevenDay,
+      limits: limits.otherBuckets.map {
+        FleetSnapshot.Limit(
+          title: $0.title, subtitle: $0.subtitle, percent: $0.utilization, resetsAt: $0.resetsAt,
+          isActive: false)
+      },
+      fetchedAt: main.fetchedAt, source: main.source)
   }
 
   @MainActor

@@ -211,6 +211,7 @@ extension Tools {
           accounts.append(
             object([
               "id": .string(account.id), "vendor": "antigravity", "name": .string(account.name),
+              "plan": account.plan.map(JSONValue.string),
               "sessionCounts": counts(visible.map(\.state)),
             ]))
           for session in visible {
