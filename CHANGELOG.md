@@ -5,8 +5,63 @@ Notable changes to this repository. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases are tagged `app-v<version>` the way the sibling repos are,
-with `app-v1.24.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
+with `app-v1.25.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
+
+## [1.25.0] - 2026-12-26
+
+**Grok 2's weekly allowance, and steadier figures.** Armada reads plan usage from Grok Build 2 again, agents can ask for Antigravity's limits, and a run of fixes makes context, tokens and forecasts match what your sessions did.
+
+### Added
+
+- **Antigravity's plan and limits in the MCP tools.** `armada_get_usage` now answers for
+  Antigravity CLI as the app does: the Gemini models' 5-hour and 7-day windows, with the partner
+  models' own pool beside them. `armada_get_fleet` gives its plan.
+- **The project and skill tools say when a transcript could not be read,** and how many, so an
+  agent knows the totals leave them out.
+- **Antigravity sessions show the build slot they hold or wait for,** and Grok Build sessions in
+  the menu bar panel have Fork Session, as the other agents' already did.
+
+### Fixed
+
+- **Grok Build's weekly allowance is back with grok 2,** which answers a different request from
+  grok 1. Armada asks the new way first and still works with the older version.
+- **An error or an interruption no longer empties a Claude Code session's context.** The meter
+  dropped to zero, reported a compaction that never happened and silenced the prompt cache alert
+  until the next turn.
+- **A Codex session left open for more than a week stays in the list,** and a session's token
+  total is its newest one, not an older one.
+- **A forecast no longer says a limit was reached in the past,** as in "at this rate, 100% 2 hours
+  ago".
+- **Two builds started side by side in one worktree take two build slots.** `make app & make test`
+  used to run both on one. Builds started by another build still share its slot.
+- **Tests go to your other Mac only when they use Apple's own toolchain,** and a project holding a
+  link that points at itself queues locally instead of failing.
+- **Focus next and previous session reach Grok Build and Antigravity sessions too,** and skip
+  Codex subagents.
+- **Cutting a two-button mouse shortcut short no longer sends a stray button release** to the
+  application under the pointer.
+- **Several messages waiting for one session arrive in the order they were sent.**
+- **A Console session in regular use keeps its Console mark** past 30 days, so resuming it does not
+  go back to the plan.
+- **Show all opens a cut tool call in full** in the transcript, and a compaction whose size was not
+  recorded no longer reads as 0 tokens.
+- **A transcript folder that could not be opened is no longer taken for deleted** in the usage
+  history.
+- **Dismissing a spoken question while the microphone is still opening closes the microphone.**
+- **Opening a session just after launch scrolls to it** in the Claude Code and Codex lists, and
+  Adjust… under the usage chart opens the Usage settings.
+- **In a room, a round keeps its own number when another begins,** and a seat whose opening message
+  could not be read is tried again. With Drive other agents off, the room tools no longer tell
+  agents to use a tool they cannot see.
+- **The MCP server answers a client's ping,** and clients on the newest MCP revision can connect.
+- **The licence and MCP Server panes say what Armada writes and reaches.** Codex threads and
+  headless Grok Build sessions can be sent messages, which the MCP Server pane denied.
+
+### Internal
+
+- Built with Xcode 27 and the macOS 27 SDK. macOS 26 is still the oldest version supported.
+- swift-mcp-kit 1.23.0, and the MCP tools' source split into one file per tool.
 
 ## [1.24.0] - 2026-12-19
 

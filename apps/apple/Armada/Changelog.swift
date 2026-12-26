@@ -212,7 +212,140 @@ nonisolated enum Changelog {
   /// literal, and this one is releases of sections of entries of strings — the
   /// exact shape that turns into a multi-second type-check with no diagnostic.
   // swift-format-ignore
-  static let releases: [Release] = [v1_24_0, v1_23_0, v1_22_0, v1_21_0, v1_20_0]
+  static let releases: [Release] = [v1_25_0, v1_24_0, v1_23_0, v1_22_0, v1_21_0]
+
+  // swift-format-ignore
+  private static let v1_25_0: Release = Release(
+    version: "1.25.0",
+    date: "2026-12-26",
+    sections: [
+      Section(
+        name: "Added",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 0,
+            headline: "Antigravity's plan and limits in the MCP tools.",
+            body: [
+              "`armada_get_usage` now answers for Antigravity CLI as the app does: the Gemini models' 5-hour and 7-day windows, with the partner models' own pool beside them. `armada_get_fleet` gives its plan.",
+            ]),
+          Entry(
+            ordinal: 1,
+            headline: "The project and skill tools say when a transcript could not be read,",
+            body: [
+              "and how many, so an agent knows the totals leave them out.",
+            ]),
+          Entry(
+            ordinal: 2,
+            headline: "Antigravity sessions show the build slot they hold or wait for,",
+            body: [
+              "and Grok Build sessions in the menu bar panel have Fork Session, as the other agents' already did.",
+            ]),
+        ]),
+      Section(
+        name: "Fixed",
+        lead: [],
+        entries: [
+          Entry(
+            ordinal: 3,
+            headline: "Grok Build's weekly allowance is back with grok 2,",
+            body: [
+              "which answers a different request from grok 1. Armada asks the new way first and still works with the older version.",
+            ]),
+          Entry(
+            ordinal: 4,
+            headline: "An error or an interruption no longer empties a Claude Code session's context.",
+            body: [
+              "The meter dropped to zero, reported a compaction that never happened and silenced the prompt cache alert until the next turn.",
+            ]),
+          Entry(
+            ordinal: 5,
+            headline: "A Codex session left open for more than a week stays in the list,",
+            body: [
+              "and a session's token total is its newest one, not an older one.",
+            ]),
+          Entry(
+            ordinal: 6,
+            headline: "A forecast no longer says a limit was reached in the past,",
+            body: [
+              "as in \"at this rate, 100% 2 hours ago\".",
+            ]),
+          Entry(
+            ordinal: 7,
+            headline: "Two builds started side by side in one worktree take two build slots.",
+            body: [
+              "`make app & make test` used to run both on one. Builds started by another build still share its slot.",
+            ]),
+          Entry(
+            ordinal: 8,
+            headline: "Tests go to your other Mac only when they use Apple's own toolchain,",
+            body: [
+              "and a project holding a link that points at itself queues locally instead of failing.",
+            ]),
+          Entry(
+            ordinal: 9,
+            headline: "Focus next and previous session reach Grok Build and Antigravity sessions too,",
+            body: [
+              "and skip Codex subagents.",
+            ]),
+          Entry(
+            ordinal: 10,
+            headline: "Cutting a two-button mouse shortcut short no longer sends a stray button release",
+            body: [
+              "to the application under the pointer.",
+            ]),
+          Entry(
+            ordinal: 11,
+            headline: "Several messages waiting for one session arrive in the order they were sent.",
+            body: []),
+          Entry(
+            ordinal: 12,
+            headline: "A Console session in regular use keeps its Console mark",
+            body: [
+              "past 30 days, so resuming it does not go back to the plan.",
+            ]),
+          Entry(
+            ordinal: 13,
+            headline: "Show all opens a cut tool call in full",
+            body: [
+              "in the transcript, and a compaction whose size was not recorded no longer reads as 0 tokens.",
+            ]),
+          Entry(
+            ordinal: 14,
+            headline: "A transcript folder that could not be opened is no longer taken for deleted",
+            body: [
+              "in the usage history.",
+            ]),
+          Entry(
+            ordinal: 15,
+            headline: "Dismissing a spoken question while the microphone is still opening closes the microphone.",
+            body: []),
+          Entry(
+            ordinal: 16,
+            headline: "Opening a session just after launch scrolls to it",
+            body: [
+              "in the Claude Code and Codex lists, and Adjust… under the usage chart opens the Usage settings.",
+            ]),
+          Entry(
+            ordinal: 17,
+            headline: "In a room, a round keeps its own number when another begins,",
+            body: [
+              "and a seat whose opening message could not be read is tried again. With Drive other agents off, the room tools no longer tell agents to use a tool they cannot see.",
+            ]),
+          Entry(
+            ordinal: 18,
+            headline: "The MCP server answers a client's ping,",
+            body: [
+              "and clients on the newest MCP revision can connect.",
+            ]),
+          Entry(
+            ordinal: 19,
+            headline: "The licence and MCP Server panes say what Armada writes and reaches.",
+            body: [
+              "Codex threads and headless Grok Build sessions can be sent messages, which the MCP Server pane denied.",
+            ]),
+        ]),
+    ])
 
   // swift-format-ignore
   private static let v1_24_0: Release = Release(
@@ -393,24 +526,6 @@ nonisolated enum Changelog {
             headline: "A client config holding Armada's token is never readable by another user during a write.",
             body: [
               "The new file used to be staged at the default mode, and a swap hands the new file the old one's mode, so a 0644 config held the new token at 0644 until a chmod after the swap. It is now staged 0600, and an existing config is made 0600 before the swap.",
-            ]),
-        ]),
-    ])
-
-  // swift-format-ignore
-  private static let v1_20_0: Release = Release(
-    version: "1.20.0",
-    date: "2026-11-28",
-    sections: [
-      Section(
-        name: "Changed",
-        lead: [],
-        entries: [
-          Entry(
-            ordinal: 0,
-            headline: "An account that can't report plan limits now says why.",
-            body: [
-              "A Claude Code account signed in with a long-lived token (`claude setup-token`) gets no plan limits from Claude Code, and Armada used to show \"No usage data yet\" forever. The Usage pane now says the account is signed in with a token, billed by API usage, or signed out, with a Sign In… button that opens `claude auth login` in your terminal for that account. The sidebar and the menu bar show a short note where the meters would be, and an old cached reading is no longer shown for it. `armada_get_usage` reports the reason as `usageUnavailable`.",
             ]),
         ]),
     ])
