@@ -1050,6 +1050,14 @@ struct UnitCheck {
       "a point short still runs out after the reading, not before it",
       fiveHour(99, asOf: "2026-09-14T12:30:00Z", now: "2026-09-14T12:30:00Z")?
         .exhaustsAt.map { $0 > date("2026-09-14T12:30:00Z") } == true)
+    // 95% an hour and a half in runs out at 11:34:44, between the reading and now.
+    let overtaken = fiveHour(95, asOf: "2026-09-14T11:30:00Z", now: "2026-09-14T11:50:00Z")
+    check(
+      "an exhaustion the clock has passed since the reading is not still to come",
+      overtaken != nil && overtaken?.exhaustsAt == nil)
+    check(
+      "and the window reads as ahead of pace",
+      { if case .ahead = overtaken?.verdict { true } else { false } }())
     let early = fiveHour(5, asOf: "2026-09-14T10:20:00Z", now: "2026-09-14T10:20:00Z")
     check(
       "under a tenth of the window elapsed still has a pace",

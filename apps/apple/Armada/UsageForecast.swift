@@ -170,11 +170,16 @@ nonisolated struct UsageForecast: Sendable, Hashable {
     self.length = length
     self.now = now
     // The curve reaches the limit at the weighted fraction `expected / used`, which
-    // is inside the window exactly when the projection is over it.
+    // is inside the window exactly when the projection is over it. A reading ages while
+    // nothing refreshes it, and once the clock has passed that point the reading can no
+    // longer say when the limit comes: "at this rate, 100% 2 hours ago".
     self.exhaustsAt =
-      if let projected, projected > 1 {
-        profile.date(
-          reaching: total * (expected / used), from: start, limit: resetsAt, calendar: calendar)
+      if let projected, projected > 1,
+        let date = profile.date(
+          reaching: total * (expected / used), from: start, limit: resetsAt, calendar: calendar),
+        date > now
+      {
+        date
       } else {
         nil
       }
