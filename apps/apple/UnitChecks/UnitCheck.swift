@@ -355,12 +355,14 @@ struct UnitCheck {
     let plainLines = [
       #"{"type":"user","uuid":"p1","message":{"role":"user","content":"\#(typed)"}}"#,
       #"{"type":"system","uuid":"s1","content":"\#(typed)"}"#,
+      #"{"type":"assistant","uuid":"a1","message":{"role":"assistant","content":[{"type":"tool_use","name":"Bash","input":{"command":"\#(typed)"}}]}}"#,
     ]
     try? Data((plainLines.joined(separator: "\n") + "\n").utf8).write(to: plainFile)
     defer { try? FileManager.default.removeItem(at: plainFile) }
     let plainEntries = TranscriptLog.whole(of: plainFile) ?? []
     expectEqual(
-      "a bare-string prompt and a notice are both cut", plainEntries.filter(\.truncated).count, 2)
+      "a bare-string prompt, a notice and a tool call are all cut",
+      plainEntries.filter(\.truncated).count, 3)
     for entry in plainEntries {
       expectEqual(
         "and a cut \(entry.kind) reopens at full length",
