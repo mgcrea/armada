@@ -201,6 +201,7 @@ final class SessionWatcher {
           refreshState(existing, wrote: false)
         }
         next[registry.sessionId] = existing
+        ConsoleSessions.shared.renew(registry.sessionId)
         continue
       }
       // The same process under a new id, as after `/clear`: it keeps the sign-in it started
@@ -210,6 +211,7 @@ final class SessionWatcher {
       }) {
         ConsoleSessions.shared.carry(from: previous.id, to: registry.sessionId)
       }
+      ConsoleSessions.shared.renew(registry.sessionId)
       let session = Session(registry: registry)
       locateTranscript(session)
       refreshTitle(session)

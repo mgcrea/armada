@@ -65,6 +65,12 @@ final class ConsoleSessions {
     if ledger.carry(from: oldID, to: newID) { save() }
   }
 
+  /// See `ConsoleSessionLedger.renew`. Called by `SessionWatcher` for every running
+  /// session on every rescan, which costs a dictionary lookup unless a day has gone by.
+  func renew(_ sessionID: String) {
+    if ledger.renew(sessionID, at: .now) { save() }
+  }
+
   func record(_ sessionID: String, profile: String) {
     ledger.record(sessionID, profile: profile, at: .now)
     ledger.prune(now: .now)

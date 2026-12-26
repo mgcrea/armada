@@ -93,19 +93,36 @@ nonisolated enum ConsoleProfiles {
 nonisolated struct ConsoleSessionLedger: Codable, Equatable, Sendable {
   struct Entry: Codable, Equatable, Sendable {
     let profile: String
-    let startedAt: Date
+    let lastUsedAt: Date
+
+    /// Stored as `startedAt`, the name it had when it was only ever the start.
+    private enum CodingKeys: String, CodingKey {
+      case profile
+      case lastUsedAt = "startedAt"
+    }
   }
 
   private(set) var entries: [String: Entry] = [:]
 
-  /// How long an entry is kept. A session idle for a month is past the point where its billing
+  /// How long an entry is kept after its session was last used. A session idle for a month is past the point where its billing
   /// is a live question, and the record should not grow for ever.
   static let retention: TimeInterval = 30 * 24 * 60 * 60
 
   func profile(for sessionID: String) -> String? { entries[sessionID]?.profile }
 
   mutating func record(_ sessionID: String, profile: String, at date: Date) {
-    entries[sessionID] = Entry(profile: profile, startedAt: date)
+    entries[sessionID] = Entry(profile: profile, lastUsedAt: date)
+  }
+
+  /// A session seen running is in use, so its month starts again. At most once a day, since
+  /// each renewal is a write. Returns whether anything changed.
+  @discardableResult
+  mutating func renew(_ sessionID: String, at date: Date) -> Bool {
+    guard let entry = entries[sessionID],
+      date.timeIntervalSince(entry.lastUsedAt) >= 24 * 60 * 60
+    else { return false }
+    record(sessionID, profile: entry.profile, at: date)
+    return true
   }
 
   mutating func forget(_ sessionID: String) {
@@ -127,7 +144,7 @@ nonisolated struct ConsoleSessionLedger: Codable, Equatable, Sendable {
   mutating func prune(now: Date) -> Bool {
     let cutoff = now.addingTimeInterval(-Self.retention)
     let before = entries.count
-    entries = entries.filter { $0.value.startedAt >= cutoff }
+    entries = entries.filter { $0.value.lastUsedAt >= cutoff }
     return entries.count != before
   }
 }
