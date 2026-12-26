@@ -5865,6 +5865,36 @@ struct UnitCheck {
       postedMidRun.release(button: back, flags: none, at: 0.6),
       MouseChord.Decision(action: .swallow))
 
+    // The run ends while its anchor is still down, on a button the pair has no binding for.
+    var cutShort = chord([together, ordered])
+    _ = cutShort.press(button: back, flags: none, at: 0)
+    _ = cutShort.press(button: forward, flags: none, at: 0.3)
+    expectEqual(
+      "another button ends a run and passes", cutShort.press(button: 2, flags: none, at: 0.5),
+      MouseChord.Decision(action: .pass))
+    expectEqual(
+      "and the anchor's release is still swallowed, as its press was",
+      cutShort.release(button: back, flags: none, at: 0.6), MouseChord.Decision(action: .swallow))
+    expectEqual(
+      "once", cutShort.release(button: back, flags: none, at: 0.7), MouseChord.Decision())
+    var resetMidRun = chord([together, ordered])
+    _ = resetMidRun.press(button: back, flags: none, at: 0)
+    _ = resetMidRun.press(button: forward, flags: none, at: 0.3)
+    _ = resetMidRun.reset()
+    expectEqual(
+      "a reset mid-run keeps the anchor's release too",
+      resetMidRun.release(button: back, flags: none, at: 0.6),
+      MouseChord.Decision(action: .swallow))
+    var lostRelease = chord([ordered])
+    _ = lostRelease.press(button: back, flags: none, at: 0)
+    _ = lostRelease.press(button: forward, flags: none, at: 0.3)
+    _ = lostRelease.reset()
+    lostRelease.bindings = []
+    _ = lostRelease.press(button: back, flags: none, at: 5)
+    expectEqual(
+      "until that button is pressed again: its new press reached the application",
+      lostRelease.release(button: back, flags: none, at: 5.1), MouseChord.Decision())
+
     // A real F-key carries fn, and a Carbon hot key — Cadence's dictation shortcut —
     // ignores one that does not, so a posted F17 without it reaches the front app
     // as an unhandled key instead: a beep.

@@ -79,6 +79,9 @@ nonisolated struct MouseChord {
   var bindings: [MouseBinding]
 
   private var state: State = .idle
+  /// The anchor of a run that ended before the button came up. Its press was swallowed, so
+  /// its release has to be too, whatever the machine is doing by then.
+  private var spentAnchor: Int?
   private var tokens = 0
 
   init(bindings: [MouseBinding]) {
@@ -101,6 +104,8 @@ nonisolated struct MouseChord {
     button: Int, flags: CGEventFlags, at time: TimeInterval, posted: Bool = false
   ) -> Decision {
     let flags = flags.intersection(MouseBinding.watchedFlags)
+    // Pressed again, so the release that was still to come was lost.
+    if !posted, button == spentAnchor { spentAnchor = nil }
 
     if case .running(let anchor, let anchorFlags) = state {
       // Not part of the run, and not allowed to end it: the anchor's press was
@@ -116,6 +121,7 @@ nonisolated struct MouseChord {
       // The anchor pressed again without a release, or a button this pair has no
       // binding for. The run is over either way; fall through and treat this press
       // on its own.
+      if button != anchor { spentAnchor = anchor }
       state = .idle
     }
 
@@ -157,7 +163,9 @@ nonisolated struct MouseChord {
       state = .idle
       return Decision(action: .swallow)
     default:
-      return Decision()
+      guard button == spentAnchor else { return Decision() }
+      spentAnchor = nil
+      return Decision(action: .swallow)
     }
   }
 
@@ -175,6 +183,7 @@ nonisolated struct MouseChord {
   /// and no button up.
   mutating func reset() -> Settled? {
     defer { state = .idle }
+    if case .running(let anchor, _) = state { spentAnchor = anchor }
     guard case .held(let held) = state else { return nil }
     return settle(held)
   }
