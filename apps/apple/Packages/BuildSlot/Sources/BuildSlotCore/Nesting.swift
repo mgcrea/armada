@@ -6,18 +6,32 @@ import Foundation
 public enum Nesting {
   public static let holderVariable = "ARMADA_BUILDSLOT_HOLDER"
 
-  /// Ancestry: the holder's pid from the environment must be one of our ancestors, so a variable
-  /// leaked into an unrelated process cannot skip the queue. Same tree: a cwd at or below a
-  /// holder's, in the same working tree, catches what ancestry cannot see (`xcodebuild test`
-  /// starts its test host through launchd), and costs nothing since builds in one tree already
-  /// serialise on its `.build` or derived data.
+  /// What XCTest sets in a test host, and a tool the test starts inherits.
+  public static let testHostVariable = "XCTestConfigurationFilePath"
+
+  /// Each way through needs a sign that the shim descends from a build, never only that it
+  /// shares a folder with one: `make test-app & make test` in one worktree are two builds.
+  ///
+  /// Ancestry: one of our ancestors holds a slot, or is the pid in the environment, which a
+  /// build running without a slot sets too. The pid may also name a build holding a slot now, for
+  /// a sandbox that hides our ancestors: only what a build started inherits its pid. A process
+  /// that outlives its build could match a later holder given the same pid, and one build would
+  /// then run beside it, which is cheaper than a nested one waiting for its parent.
+  ///
+  /// Test host: `xcodebuild test` starts it through launchd, so it has neither the variable nor
+  /// the ancestor. A shim run from one passes at or below a holder's cwd, in its working tree.
+  /// Nothing says which holder started the host, so any there will do.
   public static func passesThrough(
     environment: [String: String], ancestors: [Int32], cwd: String, holders: [SlotRecord],
     workingTreeRoot: (String) -> String?
   ) -> Bool {
-    if let value = environment[holderVariable], let pid = Int32(value), ancestors.contains(pid) {
+    if holders.contains(where: { ancestors.contains($0.pid) }) { return true }
+    if let value = environment[holderVariable], let pid = Int32(value),
+      ancestors.contains(pid) || holders.contains(where: { $0.pid == pid })
+    {
       return true
     }
+    guard environment[testHostVariable] != nil else { return false }
     let holdersAbove = holders.filter { isAtOrBelow(cwd, $0.cwd) }
     guard !holdersAbove.isEmpty, let root = workingTreeRoot(cwd) else { return false }
     return holdersAbove.contains { workingTreeRoot($0.cwd) == root }

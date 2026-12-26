@@ -13,9 +13,8 @@ struct BinaryTests {
   static let binary = Bundle(for: Run.self).bundleURL.deletingLastPathComponent()
     .appending(path: "buildslot").path
 
-  /// One test's lock folder, settings and a working folder outside any git checkout, so the
-  /// same-tree nesting rule never lets one test process through behind another. Removed once
-  /// the test and every `Run` started in it are done with it.
+  /// One test's lock folder, settings and a working folder. Removed once the test and every
+  /// `Run` started in it are done with it.
   final class Sandbox {
     let root: URL
     var environment: [String: String]
@@ -32,6 +31,7 @@ struct BinaryTests {
       // The test run may itself be a queued build: its holder variable must not let these
       // processes through.
       environment[Nesting.holderVariable] = nil
+      environment[Nesting.testHostVariable] = nil
       environment["ARMADA_BUILDSLOT"] = nil
       environment["ARMADA_BUILDSLOT_DIR"] = lockDir ?? root.appendingPathComponent("locks").path
       environment["ARMADA_BUILDSLOT_SETTINGS"] = settings.path
@@ -168,8 +168,8 @@ struct BinaryTests {
   }
 
   /// Starts a process that must queue, and returns once it says it is waiting.
-  private func waiter(_ script: String, sandbox: Sandbox) throws -> Run {
-    let run = Run(shell(script), sandbox: sandbox)
+  private func waiter(_ script: String, sandbox: Sandbox, cwd: String? = nil) throws -> Run {
+    let run = Run(shell(script), sandbox: sandbox, cwd: cwd)
     let waiting = until { run.stderr.contains("waiting for a slot") }
     try #require(waiting, "never said it was waiting; stderr: \(run.stderr)")
     return run
@@ -193,6 +193,35 @@ struct BinaryTests {
     let endA = try #require(a.endedAt)
     let endB = try #require(b.endedAt)
     #expect(endB >= endA)
+  }
+
+  /// Two builds started side by side in one checkout, the app's and a package's.
+  @Test func separateBuildInOneCheckoutWaits() throws {
+    let sandbox = Sandbox()
+    let repo = sandbox.path("a-repo")
+    for folder in [".git", "Packages/K"] {
+      try FileManager.default.createDirectory(
+        atPath: "\(repo)/\(folder)", withIntermediateDirectories: true)
+    }
+    let a = try holder("sleep 30", sandbox: sandbox, cwd: repo)
+    let b = try waiter("exit 0", sandbox: sandbox, cwd: "\(repo)/Packages/K")
+    kill(-a.pid, SIGKILL)
+    #expect(b.wait())
+    #expect(b.exitCode == 0)
+  }
+
+  @Test func testHostInHoldersCheckoutPassesThrough() throws {
+    let sandbox = Sandbox()
+    let repo = sandbox.path("a-repo")
+    try FileManager.default.createDirectory(
+      atPath: "\(repo)/.git", withIntermediateDirectories: true)
+    let a = try holder("sleep 30", sandbox: sandbox, cwd: repo)
+    sandbox.environment[Nesting.testHostVariable] = ""
+    let run = Run(shell("exit 4"), sandbox: sandbox, cwd: repo)
+    #expect(run.wait(timeout: 5))
+    #expect(run.exitCode == 4)
+    #expect(run.stderr.isEmpty)
+    kill(-a.pid, SIGKILL)
   }
 
   @Test func killNineFreesAtOnce() throws {
@@ -289,6 +318,17 @@ struct BinaryTests {
     #expect(run.exitCode == 0)
     #expect(run.stdout == "inner\n")
     #expect(!run.stderr.contains("waiting"))
+  }
+
+  @Test func nestedWithoutHolderVariablePassesThrough() {
+    let sandbox = Sandbox()
+    sandbox.environment["BUILDSLOT"] = Self.binary
+    let run = Run(
+      shell(#"env -u ARMADA_BUILDSLOT_HOLDER "$BUILDSLOT" run -- /bin/echo inner"#),
+      sandbox: sandbox)
+    #expect(run.wait(timeout: 5))
+    #expect(run.exitCode == 0)
+    #expect(run.stdout == "inner\n")
   }
 
   @Test func passThroughNeverWaits() throws {

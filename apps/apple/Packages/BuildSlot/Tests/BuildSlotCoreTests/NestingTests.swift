@@ -19,6 +19,8 @@ struct NestingTests {
       workingTreeRoot: { roots[$0] })
   }
 
+  private let testHost = ["XCTestConfigurationFilePath": ""]
+
   @Test func holderEnvAncestor() {
     #expect(passes(environment: ["ARMADA_BUILDSLOT_HOLDER": "500"], ancestors: [600, 500, 1]))
   }
@@ -31,31 +33,57 @@ struct NestingTests {
     #expect(!passes(environment: ["ARMADA_BUILDSLOT_HOLDER": "x"], ancestors: [600, 1]))
   }
 
-  @Test func sameTreeBelowHolder() {
+  /// A build step or a test can start its tool with an environment of its own.
+  @Test func holderAncestorWithoutEnv() {
+    #expect(passes(ancestors: [600, 500], holders: [holder(cwd: "/r")]))
+  }
+
+  /// A sandbox may hide the ancestors; the pid of a build holding a slot is proof enough.
+  @Test func holderEnvNamesHolder() {
     #expect(
       passes(
+        environment: ["ARMADA_BUILDSLOT_HOLDER": "500"], ancestors: [],
+        holders: [holder(cwd: "/r")]))
+  }
+
+  /// `make test-app & make test`: a package's build beside the app's, in one worktree.
+  @Test func separateBuildInHoldersTreeQueues() {
+    let roots = ["/r/apps/apple/Packages/K": "/r", "/r/apps/apple": "/r"]
+    for cwd in ["/r/apps/apple", "/r/apps/apple/Packages/K"] {
+      #expect(!passes(cwd: cwd, holders: [holder(cwd: "/r/apps/apple")], roots: roots))
+    }
+  }
+
+  @Test func testHostBelowHolder() {
+    #expect(
+      passes(
+        environment: testHost,
         cwd: "/r/apps/apple/Packages/K", holders: [holder(cwd: "/r/apps/apple")],
         roots: ["/r/apps/apple/Packages/K": "/r", "/r/apps/apple": "/r"]))
   }
 
-  @Test func sameTreeAtHolder() {
-    #expect(passes(cwd: "/r", holders: [holder(cwd: "/r")], roots: ["/r": "/r"]))
+  @Test func testHostAtHolder() {
+    #expect(
+      passes(
+        environment: testHost, cwd: "/r", holders: [holder(cwd: "/r")], roots: ["/r": "/r"]))
   }
 
-  @Test func sameTreeStopsAtNestedGit() {
+  @Test func testHostStopsAtNestedGit() {
     #expect(
       !passes(
+        environment: testHost,
         cwd: "/r/.claude/worktrees/x", holders: [holder(cwd: "/r")],
         roots: ["/r": "/r", "/r/.claude/worktrees/x": "/r/.claude/worktrees/x"]))
   }
 
   @Test func outsideAnyTreeQueues() {
-    #expect(!passes(cwd: "/t/fixture", holders: [holder(cwd: "/t")]))
+    #expect(!passes(environment: testHost, cwd: "/t/fixture", holders: [holder(cwd: "/t")]))
   }
 
   @Test func siblingFolderQueues() {
     #expect(
       !passes(
+        environment: testHost,
         cwd: "/r/Packages/B", holders: [holder(cwd: "/r/Packages/A")],
         roots: ["/r/Packages/A": "/r", "/r/Packages/B": "/r"]))
   }
@@ -63,6 +91,7 @@ struct NestingTests {
   @Test func prefixIsByComponent() {
     #expect(
       !passes(
+        environment: testHost,
         cwd: "/r/apple", holders: [holder(cwd: "/r/app")],
         roots: ["/r/app": "/r", "/r/apple": "/r"]))
   }

@@ -211,17 +211,19 @@ through:
 
 - **Ancestry.** The holder sets `ARMADA_BUILDSLOT_HOLDER=<its pid>` in the child's environment. A
   nested shim passes straight through if that pid is one of its own ancestors (walking
-  `kinfo_proc` parents), so a variable leaked into an unrelated process cannot skip the queue.
-- **Same tree.** A shim whose cwd is a held slot's cwd or below it, in the same git working tree,
-  passes straight through. "Same working tree" means both cwds resolve to the same nearest
-  ancestor holding a `.git` (file or directory); a worktree under `<repo>/.claude/worktrees/`
-  has its own `.git` file, so it never counts as inside its main checkout. Paths are compared
-  after resolving symlinks. This
-  catches nesting the ancestry walk cannot see: `xcodebuild test` on macOS starts its test host
-  through testmanagerd and launchd, so a test that runs `swift build` is not a descendant of its
-  holder; and a sandbox may deny reading other processes' info. It costs nothing in CPU: two
-  builds in one tree share its `.build` or derived data, and SwiftPM and xcodebuild already
-  serialise on those themselves.
+  `kinfo_proc` parents), or if any ancestor holds a slot, whatever the environment says. A
+  sandbox may deny reading other processes' info, so a variable naming a pid that holds a slot
+  now passes too. A variable left over from a finished build is ignored unless a later holder was
+  given the same pid.
+- **Test host.** `xcodebuild test` on macOS starts its test host through testmanagerd and
+  launchd, so a test that runs `swift build` is not a descendant of its holder and lacks the
+  variable. A shim passes straight through when XCTest's `XCTestConfigurationFilePath` is in its
+  environment and its cwd is a held slot's cwd or below it, in the same git working tree. "Same
+  working tree" means both cwds resolve to the same nearest ancestor holding a `.git` (file or
+  directory); a worktree under `<repo>/.claude/worktrees/` has its own `.git` file, so it never
+  counts as inside its main checkout. Paths are compared after resolving symlinks. (Changed
+  2026-12-26: the folder alone used to be enough, which let separate builds in one worktree run
+  at once on one slot.)
 - **Cap.** No shim waits for a slot longer than **30 minutes** (`slotWaitCapSeconds`, default
   1800). Then it runs anyway and says so. This is the backstop for nesting no rule recognises (a
   test building a fixture in a temp folder with Slots at 1), and for a holder that hangs.
@@ -382,7 +384,11 @@ event, so polling, not FSEvents. Each poll is a few `open` + `F_GETLK` + small r
 - A process that does not inherit the login shell's PATH (a GUI app launching `swift`) does not
   queue.
 - A shim that cannot write the lock directory (a stricter sandbox) runs unqueued, and says so.
-- Two agents in one tree, or a parent and child in one tree, share a slot (the same-tree rule).
+- A test in an `xcodebuild test` host that starts a build with an environment of its own, without
+  `XCTestConfigurationFilePath`, queues behind the build it is part of, up to the cap.
+- A build started from an `xcodebuild test` host passes beside any holder at or above its folder,
+  not only the one that started the host.
+- A slot does not cap a build's jobs: each may use every core.
 - ^C or SIGQUIT sent with `kill` to the shim's pid alone, while its build runs, is ignored; send it
   to the process group, or send SIGTERM.
 - `xcrun xcodebuild …` bypasses PATH as `xcrun swift` does, and does not queue.

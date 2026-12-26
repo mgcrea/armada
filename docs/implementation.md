@@ -475,12 +475,16 @@ Build slots, decided while building them on 2026-11-24:
   test crashes. An early test that did re-raise left 25 `bash-*.ips` reports in
   `~/Library/Logs/DiagnosticReports`; `ExitMapping` is now a pure function tested without one.
 - **A nested build never waits on its parent, by three rules.** Ancestry: the holder sets
-  `ARMADA_BUILDSLOT_HOLDER` to its pid, honoured only when that pid is an ancestor. Same tree: a
-  cwd at or below a holder's, resolving to the same nearest `.git`, passes through, which
-  catches `xcodebuild test`'s host started through launchd; a worktree under
-  `.claude/worktrees/` has its own `.git` file, so it queues against its main checkout. And a
-  30-minute cap on any wait. A shim that runs without a lock (unqueued, or at the cap) still
-  sets the variable, so whatever it starts passes through rather than queueing behind it.
+  `ARMADA_BUILDSLOT_HOLDER` to its pid, honoured when that pid is an ancestor, or a build holding
+  a slot now (a sandbox can hide the ancestors); an ancestor holding a slot passes without it. Test host: `xcodebuild test` starts its host
+  through launchd, so a shim with XCTest's `XCTestConfigurationFilePath` in its environment
+  passes at or below a holder's cwd, when both resolve to the same nearest `.git`; a worktree
+  under `.claude/worktrees/` has its own `.git` file, so it queues against its main checkout.
+  And a 30-minute cap on any wait. Sharing the folder alone is not enough: until 2026-12-26 it
+  was, and `make test-app & make test` in one worktree ran at once on one slot, since an app and
+  its packages each have their own `.build`. A shim that runs without a lock (unqueued, or at the
+  cap) still sets the variable, so whatever it starts passes through rather than queueing behind
+  it.
 - **The memory rule holds a build back only while another slot is held.** With nothing
   building, waiting cannot relieve the pressure, so the first build always starts. A slot below
   the count that is busy but has no readable record counts as held.
@@ -859,7 +863,11 @@ The limits the design accepted, as the spec states them:
 - A process that does not inherit the login shell's PATH (a GUI app launching `swift`) does not
   queue.
 - A shim that cannot write the lock directory (a stricter sandbox) runs unqueued, and says so.
-- Two agents in one tree, or a parent and child in one tree, share a slot (the same-tree rule).
+- A test in an `xcodebuild test` host that starts a build with an environment of its own, without
+  `XCTestConfigurationFilePath`, queues behind the build it is part of, up to the cap.
+- A build started from an `xcodebuild test` host passes beside any holder at or above its folder,
+  not only the one that started the host.
+- A slot does not cap a build's jobs: each may use every core.
 - ^C or SIGQUIT sent with `kill` to the shim's pid alone, while its build runs, is ignored; send it
   to the process group, or send SIGTERM.
 - `xcrun xcodebuild …` bypasses PATH as `xcrun swift` does, and does not queue.

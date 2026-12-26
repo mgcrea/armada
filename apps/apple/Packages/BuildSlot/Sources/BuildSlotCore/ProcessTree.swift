@@ -4,7 +4,7 @@ import Foundation
 /// What the kernel says about a process, through `kinfo_proc` as `ps` reads it: who its parents
 /// are (the nesting rule), when it started (a holder record's guard against pid reuse) and what
 /// it runs. Each answer is empty or nil where the kernel or a sandbox refuses, and the callers
-/// carry on without it: nesting then falls back to its same-tree rule.
+/// carry on without it: nesting then looks for the pid among the holders.
 public enum ProcessTree {
   /// Every ancestor of `pid`, nearest first, stopping short of launchd. The visited set guards
   /// against a cycle that pid reuse between two reads of a changing table could produce.
