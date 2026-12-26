@@ -309,6 +309,7 @@ UNIT_SRC := \
 	Armada/TranscriptArchive.swift \
 	Armada/StoreFile.swift \
 	Armada/MessageHook.swift \
+	Armada/SessionInbox.swift \
 	Armada/MouseBinding.swift \
 	Armada/MouseChord.swift \
 	Armada/ModifierHold.swift \

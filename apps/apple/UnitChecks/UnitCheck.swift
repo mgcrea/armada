@@ -6054,6 +6054,17 @@ struct UnitCheck {
       path: "armada-hook-\(UUID().uuidString)", directoryHint: .isDirectory)
     try? fileManager.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { try? fileManager.removeItem(at: scratch) }
+
+    // Either side of a multiple of 2^31 ms, where a 32-bit stamp changes sign or wraps.
+    let written = [1_797_558_000.0, 1_798_309_291.899, 1_798_309_293.899, 1_800_000_000.0].map {
+      try? SessionInbox.write(
+        "text", session: "order", in: scratch, at: Date(timeIntervalSince1970: $0)
+      ).lastPathComponent
+    }
+    check(
+      "waiting messages sort by the time they were written, which is how the hook prints them",
+      !written.contains(nil) && written.compactMap { $0 } == written.compactMap { $0 }.sorted())
+
     let scriptURL = scratch.appending(path: MessageHook.scriptName)
     let inbox = scratch.appending(path: "inbox", directoryHint: .isDirectory)
     try? fileManager.createDirectory(at: inbox, withIntermediateDirectories: true)
