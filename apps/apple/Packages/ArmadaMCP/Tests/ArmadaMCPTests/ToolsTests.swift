@@ -58,6 +58,9 @@ struct ToolsTests {
     #expect(names == Tools.readToolNames + kept)
     for name in Tools.drivingTools {
       #expect(!names.contains(name))
+      for tool in table.listing(allowWrites: true) {
+        #expect(!MCPJSON.string(tool.json).contains(name), "\(tool.name) still names \(name)")
+      }
     }
     let refused = await table.call(
       name: "armada_start_session", arguments: .object([:]), allowWrites: true)

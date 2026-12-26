@@ -200,7 +200,7 @@ public enum Tools {
     }
     add(saveSchedule: &table, source: source, store: schedules)
     add(deleteSchedule: &table, source: source, store: schedules)
-    add(roomOpen: &table, source: source, rooms: rooms)
+    add(roomOpen: &table, source: source, rooms: rooms, drivingAgents: drivingAgents)
     add(roomPost: &table, source: source, rooms: rooms)
     add(roomRound: &table, source: source, rooms: rooms, sender: sender)
     return table

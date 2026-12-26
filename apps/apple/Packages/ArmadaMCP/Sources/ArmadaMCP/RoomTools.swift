@@ -104,15 +104,22 @@ extension Tools {
     }
   }
 
-  static func add(roomOpen table: inout ToolTable, source: any FleetSource, rooms: any RoomStore) {
+  static func add(
+    roomOpen table: inout ToolTable, source: any FleetSource, rooms: any RoomStore,
+    drivingAgents: Bool
+  ) {
+    // The start tool is named only while it is listed.
+    let howToStart =
+      drivingAgents
+      ? "Start that seat with armada_start_session, passing `room` and `seat` and no `prompt`. "
+      : "Give each brief to the agent taking that seat, as its first message. "
     table.add(
       MCPTool(
         name: "armada_room_open",
         title: "Open a room",
         description:
           "Open a shared log for one investigation. `seats` names each provider's seat. The "
-          + "answer includes the opening brief for each. Start that seat with "
-          + "armada_start_session, passing `room` and `seat` and no `prompt`. With `mode: "
+          + "answer includes the opening brief for each. " + howToStart + "With `mode: "
           + "independent`, give seats only a vendor: Armada names them reviewer-a onwards and "
           + "holds each review until all are in. Only these briefs say who is which vendor.",
         properties: [
