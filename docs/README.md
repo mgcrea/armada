@@ -17,6 +17,7 @@ designed and not started. See [implementation.md](implementation.md).
 | Doc | What it holds |
 | --- | --- |
 | [implementation.md](implementation.md) | What exists today, the traps in it, how to verify it. **Read first if you are touching the code.** |
+| [driving.md](driving.md) | Looking at a Debug build in the running app without taking the screen. **Read before launching one to check a change** |
 | [design.md](design.md) | Decisions, architecture, message flow, open questions. **Read first if you are extending the plan.** |
 | [../PLAN.md](../PLAN.md) | Work queued and not started, each item with its source, when it bites, and where it lands |
 | [reaching-agents.md](reaching-agents.md) | Measured: every way to get a message to a waiting agent, and how to tell who sent one |

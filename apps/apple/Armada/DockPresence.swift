@@ -1,4 +1,5 @@
 import AppKit
+import SupportKitDriving
 
 /// Whether Armada is in the Dock right now, and why that changes.
 ///
@@ -34,7 +35,8 @@ enum DockPresence {
     // Not under a `--no-activate` capture, which exists so that a run never takes the
     // screen from whoever is working. The policy flip above still happens; only the
     // activation is withheld. One of the five screenshot guards — see `Changelog.hasUnseen`.
-    if wanted == .regular, !ScreenshotMode.staysInBackground {
+    // Nor in a copy an agent drives beside the person's own (`DrivenLaunch`).
+    if wanted == .regular, !ScreenshotMode.staysInBackground, !DrivenLaunch.isRequestedAtLaunch {
       NSApp.activate(ignoringOtherApps: true)
     }
   }

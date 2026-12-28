@@ -1,4 +1,5 @@
 import AppKit
+import SupportKitDriving
 import SwiftUI
 
 /// A SwiftUI view in a real `NSWindow`, openable from anywhere.
@@ -221,7 +222,8 @@ final class HostedWindow {
     // and appshot cannot raise an app that has never been active — every shot fails
     // with "would not come to the front" without this call. The staged app activating
     // itself is what the driver's own re-activation before each shot builds on.
-    if !ScreenshotMode.staysInBackground {
+    // Withheld in a driven copy too, which runs behind whatever the person is doing.
+    if !ScreenshotMode.staysInBackground, !DrivenLaunch.isRequestedAtLaunch {
       NSApp.activate(ignoringOtherApps: true)
     }
     DockPresence.update()
