@@ -28,8 +28,9 @@ So the fix covers every repo on the machine, and accounts for memory as well as 
 
 ## Non-goals
 
-- First-come order among waiters. Waiters poll and the next to look wins. Strict order would
-  need Armada to arbitrate over a socket, and the queue must work with Armada down.
+- Strict order among waiters. It would need Armada to arbitrate over a socket, and the queue
+  must work with Armada down. (Until 2026-12-28 the next waiter to look won; now each shim leaves
+  a free slot to older waiters, see **Turns**.)
 - Queueing Xcode's own builds, `xcrun swift …`, a direct `swift-build`, or the Xcode MCP's
   `BuildProject`. None goes through PATH. Documented, not fixed.
 - Throttling a build once it runs. The memory rule is checked only before a slot is taken.
@@ -149,6 +150,14 @@ busy, or the memory rule says wait, it registers as a waiter and polls every 0.5
 `settings.json` each time so a changed count or rule applies to waiters. Lowering the count
 leaves higher slots held until their holders exit; new acquirers only try `0..<count`.
 
+**Turns.** (Added 2026-12-28.) With 14 to 17 builds waiting, the next to look winning meant some
+got a slot on arrival while others passed 20 minutes and neared the cap, which starts one build
+too many. So a shim takes a free slot only when there are more free slots than older waiters,
+by `waitingSince` then pid, both as read from the files; a new shim is behind every waiter.
+Each 3 s that a free slot stands untaken by the same older waiters discounts one of them, so a
+stopped process at the head cannot block the rest. Memory pressure is checked before the turn, so every waiter's
+10-minute allowance runs at once. The waiting line says how many builds are ahead.
+
 **Waiters.** A waiting shim creates `waiting/.<pid>.tmp`, takes an `F_SETLK` write lock on it,
 writes the same record shape (with `waitingSince` in place of `startedAt`), and only then renames
 it to `waiting/<pid>.lock`. A reader therefore never sees a waiting file that is not yet locked.
@@ -251,7 +260,7 @@ On stderr, each line prefixed `buildslot: `. Printed when it starts waiting, whe
 holders changes, and every 60 s while waiting:
 
 ```
-buildslot: waiting for a slot (2 of 2 busy), held by valise/land-gate-f764fa9 (pid 17804, swift test, 2 min) and maquette/components (pid 11208, xcodebuild test, 40 s). Queued, not hung.
+buildslot: waiting for a slot (2 of 2 busy), held by valise/land-gate-f764fa9 (pid 17804, swift test, 2 min) and maquette/components (pid 11208, xcodebuild test, 40 s). 3 builds ahead. Queued, not hung.
 buildslot: a slot is free; waiting for memory pressure (warning) to ease, runs anyway in 8 min.
 buildslot: memory pressure still warning after 10 min; running anyway.
 buildslot: no slot after 30 min; running anyway.
@@ -381,7 +390,7 @@ event, so polling, not FSEvents. Each poll is a few `open` + `F_GETLK` + small r
   `xcodebuild`, so they do.
 - `kill -9` on a shim frees its slot and leaves its build running unqueued.
 - `swift run` does not queue.
-- Waiters are served in no particular order.
+- Waiters are served oldest first, but nothing enforces it: see **Turns**.
 - A process that does not inherit the login shell's PATH (a GUI app launching `swift`) does not
   queue.
 - A shim that cannot write the lock directory (a stricter sandbox) runs unqueued, and says so.

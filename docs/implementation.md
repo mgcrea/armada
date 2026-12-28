@@ -861,7 +861,8 @@ The limits the design accepted, as the spec states them:
   `xcodebuild`, so they do.
 - `kill -9` on a shim frees its slot and leaves its build running unqueued.
 - `swift run` does not queue.
-- Waiters are served in no particular order.
+- Waiters are served oldest first, by each shim comparing the waiting files, with no arbiter. A
+  shim from Armada 1.25 or earlier still takes any free slot it sees, until it has exited.
 - A process that does not inherit the login shell's PATH (a GUI app launching `swift`) does not
   queue.
 - A shim that cannot write the lock directory (a stricter sandbox) runs unqueued, and says so.

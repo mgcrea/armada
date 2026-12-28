@@ -45,8 +45,7 @@ struct BuildsPaneView: View {
         } header: {
           Text("Waiting")
         } footer: {
-          // The list is longest wait first, which would otherwise read as a promise.
-          Text("Longest wait first. Builds can start in any order.")
+          Text("The build that has waited longest goes next.")
             .font(.caption)
             .foregroundStyle(.secondary)
         }

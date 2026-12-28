@@ -31,6 +31,9 @@ enum Acquirer {
 
     let start = Date.now
     var waiting: LockFile?
+    /// This build's place in the queue, once it has one, as the other shims read it.
+    var place: SlotRecord?
+    var turns = TurnClock()
     // Removed once a slot is held or the shim gives up waiting; a shim killed while waiting
     // leaves it unlocked, and the next reader sweeps it.
     defer { waiting?.unlinkAndClose() }
@@ -50,10 +53,13 @@ enum Acquirer {
       let settings = BuildSlotSettings.load(from: paths.settingsFile)
       let state = QueueReader.read(paths, slotCount: settings.slots, ownPID: pid, now: now)
       let pressure = MemoryPressure.current()
+      let older = state.olderWaiters(than: place)
       let step = AcquirePolicy.decide(
         state: state, settings: settings, pressure: pressure,
-        waitedForSlot: now.timeIntervalSince(start), waitedForMemory: memoryWaited)
+        waitedForSlot: now.timeIntervalSince(start), waitedForMemory: memoryWaited,
+        ahead: older.count, passedOver: turns.passedOver(by: older, now: now))
       lastStep = step
+      turns.record(step, slotFree: !state.freeSlots.isEmpty, now: now)
 
       switch step {
       case .take(let slot):
@@ -70,14 +76,13 @@ enum Acquirer {
         }
 
       case .waitForSlot, .waitForMemory:
-        // Offer once, before registering a waiter. A successful handoff replaces this process.
-        if case .waitForSlot = step {
-          offer?()
-          offer = nil
-        }
+        // Offer once, and only before registering a waiter: a handoff replaces this process, and
+        // one the worker declines queues again from the start, which would cost a place held.
+        if case .waitForSlot = step, waiting == nil { offer?() }
+        offer = nil
         if waiting == nil {
           do {
-            waiting = try register(record, paths: paths, since: now)
+            (waiting, place) = try register(record, paths: paths, since: now)
           } catch {
             return unqueued("cannot register as waiting (\(describe(error)))")
           }
@@ -93,7 +98,7 @@ enum Acquirer {
             say(
               WaitMessages.waitingForSlot(
                 holders: state.holders.map(\.record), busy: settings.slots - state.freeSlots.count,
-                total: settings.slots, now: now))
+                total: settings.slots, ahead: older.count, now: now))
           }
         }
 
@@ -153,9 +158,10 @@ enum Acquirer {
   }
 
   /// Writes and locks the waiting record under a temporary name, then renames it into place, so
-  /// no reader ever finds a waiting file that is not yet locked.
+  /// no reader ever finds a waiting file that is not yet locked. Returns the record as those
+  /// readers decode it, its date cut to the second.
   private static func register(_ record: SlotRecord, paths: BuildSlotPaths, since: Date) throws
-    -> LockFile
+    -> (LockFile, SlotRecord?)
   {
     let file = try LockFile(path: paths.waitingTempFile(pid: record.pid))
     do {
@@ -164,7 +170,7 @@ enum Acquirer {
       waiter.waitingSince = since
       try file.write(waiter)
       try file.rename(to: paths.waitingFile(pid: record.pid))
-      return file
+      return (file, SlotRecord.decoded(from: try waiter.encoded()))
     } catch {
       file.unlinkAndClose()
       throw error

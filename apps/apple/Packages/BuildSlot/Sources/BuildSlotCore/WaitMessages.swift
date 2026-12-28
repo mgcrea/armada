@@ -5,12 +5,19 @@ import Foundation
 public enum WaitMessages {
   static let prefix = "buildslot: "
 
-  public static func waitingForSlot(holders: [SlotRecord], busy: Int, total: Int, now: Date)
-    -> String
-  {
+  public static func waitingForSlot(
+    holders: [SlotRecord], busy: Int, total: Int, ahead: Int, now: Date
+  ) -> String {
     let heldBy =
       holders.isEmpty ? "" : ", held by " + joined(holders.map { describe($0, now: now) })
-    return prefix + "waiting for a slot (\(busy) of \(total) busy)\(heldBy). Queued, not hung."
+    let place =
+      switch ahead {
+      case ...0: "Next in line"
+      case 1: "1 build ahead"
+      default: "\(ahead) builds ahead"
+      }
+    return prefix
+      + "waiting for a slot (\(busy) of \(total) busy)\(heldBy). \(place). Queued, not hung."
   }
 
   public static func waitingForMemory(_ p: MemoryPressure, remaining: TimeInterval) -> String {

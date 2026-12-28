@@ -198,6 +198,47 @@ struct BinaryTests {
     #expect(endB >= endA)
   }
 
+  private func isWaiting(_ run: Run, in sandbox: Sandbox) -> Bool {
+    readStatus(sandbox)?.waiters.contains { $0.pid == run.pid } == true
+  }
+
+  /// Four builds queued a moment apart, and one more just as the slot frees: they run oldest first.
+  @Test func waitersRunInTheOrderTheyCame() throws {
+    let sandbox = Sandbox()
+    let log = sandbox.path("order")
+    let a = try holder("sleep 30", sandbox: sandbox)
+    var runs: [Run] = []
+    for name in 1...4 {
+      let run = try waiter("echo \(name) >> '\(log)'; sleep 1", sandbox: sandbox)
+      try #require(until { isWaiting(run, in: sandbox) })
+      runs.append(run)
+      // Records keep whole seconds, and a tie goes to the lower pid.
+      usleep(1_050_000)
+    }
+    kill(-a.pid, SIGKILL)
+    runs.append(Run(shell("echo 5 >> '\(log)'"), sandbox: sandbox))
+    #expect(until(timeout: 30) { runs.allSatisfy { $0.poll() } })
+    #expect(try String(contentsOfFile: log, encoding: .utf8) == "1\n2\n3\n4\n5\n")
+    #expect(runs[0].stderr.contains("Next in line."))
+    #expect(runs[1].stderr.contains("1 build ahead."))
+  }
+
+  @Test func aStoppedWaiterDoesNotBlockTheQueue() throws {
+    let sandbox = Sandbox()
+    let a = try holder("sleep 30", sandbox: sandbox)
+    let stopped = try waiter("exit 0", sandbox: sandbox)
+    try #require(until { isWaiting(stopped, in: sandbox) })
+    #expect(kill(stopped.pid, SIGSTOP) == 0)
+    usleep(1_050_000)
+    let next = try waiter("exit 0", sandbox: sandbox)
+    kill(-a.pid, SIGKILL)
+    #expect(next.wait(timeout: 15))
+    #expect(next.exitCode == 0)
+    kill(stopped.pid, SIGCONT)
+    #expect(stopped.wait())
+    #expect(stopped.exitCode == 0)
+  }
+
   /// Two builds started side by side in one checkout, the app's and a package's.
   @Test func separateBuildInOneCheckoutWaits() throws {
     let sandbox = Sandbox()

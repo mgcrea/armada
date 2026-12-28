@@ -23,6 +23,20 @@ public struct QueueState: Equatable, Sendable {
     self.waiters = waiters
     self.freeSlots = freeSlots
   }
+
+  /// The pids of the waiters that came before `own`, a record as a reader of its file sees it,
+  /// or before a build that has not registered (nil), which every waiter did. Records keep whole
+  /// seconds, so both sides of a comparison must come from one, and the pid settles a tie: two
+  /// waiters that each saw the other ahead would leave a free slot standing.
+  public func olderWaiters(than own: SlotRecord?) -> Set<Int32> {
+    Set(
+      waiters.map(\.record).filter { waiter in own.map { Self.isBefore(waiter, $0) } ?? true }
+        .map(\.pid))
+  }
+
+  static func isBefore(_ a: SlotRecord, _ b: SlotRecord) -> Bool {
+    (a.waitingSince ?? .distantPast, a.pid) < (b.waitingSince ?? .distantPast, b.pid)
+  }
 }
 
 /// Reads the queue from the lock folder without disturbing it: `F_GETLK` on fresh read-only
@@ -50,6 +64,22 @@ public enum QueueReader {
     _ paths: BuildSlotPaths, slotCount: Int, ownPID: Int32? = nil, now: Date = .now,
     sweep: Bool = true
   ) -> QueueState {
+    // Waiters before slots: one that takes a slot in between is then still counted ahead of a
+    // younger build, or seen holding. The other way round, its slot would read as free and
+    // itself as gone, and the younger build would take a slot that is not its turn's.
+    var waiters: [QueueEntry] = []
+    for (number, url) in numberedFiles(in: paths.waitingDir) {
+      if Int32(exactly: number) == ownPID || LockFile.isHeldHere(url) { continue }
+      switch probe(url) {
+      case .free:
+        if sweep { unlinkIfUnchanged(url) }
+      case .held(let record):
+        waiters.append(QueueEntry(slot: nil, record: record))
+      case .unknownHolder:
+        break
+      }
+    }
+
     var holders: [QueueEntry] = []
     var freeSlots: [Int] = []
     let highest =
@@ -68,27 +98,11 @@ public enum QueueReader {
       }
     }
 
-    var waiters: [QueueEntry] = []
     let holderPIDs = Set(holders.map(\.record.pid))
-    for (number, url) in numberedFiles(in: paths.waitingDir) {
-      if Int32(exactly: number) == ownPID || LockFile.isHeldHere(url) { continue }
-      switch probe(url) {
-      case .free:
-        if sweep { unlinkIfUnchanged(url) }
-      case .held(let record):
-        if !holderPIDs.contains(record.pid) {
-          waiters.append(QueueEntry(slot: nil, record: record))
-        }
-      case .unknownHolder:
-        break
-      }
-    }
+    waiters.removeAll { holderPIDs.contains($0.record.pid) }
     if sweep { sweepTempFiles(paths, ownPID: ownPID, now: now) }
 
-    waiters.sort {
-      ($0.record.waitingSince ?? .distantPast, $0.record.pid)
-        < ($1.record.waitingSince ?? .distantPast, $1.record.pid)
-    }
+    waiters.sort { QueueState.isBefore($0.record, $1.record) }
     return QueueState(holders: holders, waiters: waiters, freeSlots: freeSlots)
   }
 

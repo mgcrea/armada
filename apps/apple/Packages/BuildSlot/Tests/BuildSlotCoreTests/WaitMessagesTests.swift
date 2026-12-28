@@ -27,35 +27,37 @@ struct WaitMessagesTests {
 
   @Test func waitingForSlotTwoHolders() {
     #expect(
-      WaitMessages.waitingForSlot(holders: [valise, maquette], busy: 2, total: 2, now: now)
+      WaitMessages.waitingForSlot(
+        holders: [valise, maquette], busy: 2, total: 2, ahead: 0, now: now)
         == "buildslot: waiting for a slot (2 of 2 busy), held by valise/land-gate-f764fa9 "
         + "(pid 17804, swift test, 2 min) and maquette/components "
-        + "(pid 11208, xcodebuild test, 40 s). Queued, not hung.")
+        + "(pid 11208, xcodebuild test, 40 s). Next in line. Queued, not hung.")
   }
 
   @Test func waitingForSlotThreeHoldersJoinWithCommas() {
     let armada = holder("armada", pid: 9, argv: ["swift", "-v", "build"], age: 5)
     #expect(
-      WaitMessages.waitingForSlot(holders: [valise, maquette, armada], busy: 3, total: 3, now: now)
+      WaitMessages.waitingForSlot(
+        holders: [valise, maquette, armada], busy: 3, total: 3, ahead: 2, now: now)
         == "buildslot: waiting for a slot (3 of 3 busy), held by valise/land-gate-f764fa9 "
         + "(pid 17804, swift test, 2 min), maquette/components "
         + "(pid 11208, xcodebuild test, 40 s) and armada (pid 9, swift build, 5 s). "
-        + "Queued, not hung.")
+        + "2 builds ahead. Queued, not hung.")
   }
 
   @Test func waitingForSlotWithoutReadableHolders() {
     #expect(
-      WaitMessages.waitingForSlot(holders: [], busy: 2, total: 2, now: now)
-        == "buildslot: waiting for a slot (2 of 2 busy). Queued, not hung.")
+      WaitMessages.waitingForSlot(holders: [], busy: 2, total: 2, ahead: 0, now: now)
+        == "buildslot: waiting for a slot (2 of 2 busy). Next in line. Queued, not hung.")
   }
 
   @Test func holderWithoutStartTimeHasNoAge() {
     var unknownAge = valise
     unknownAge.startedAt = nil
     #expect(
-      WaitMessages.waitingForSlot(holders: [unknownAge], busy: 1, total: 1, now: now)
+      WaitMessages.waitingForSlot(holders: [unknownAge], busy: 1, total: 1, ahead: 1, now: now)
         == "buildslot: waiting for a slot (1 of 1 busy), held by valise/land-gate-f764fa9 "
-        + "(pid 17804, swift test). Queued, not hung.")
+        + "(pid 17804, swift test). 1 build ahead. Queued, not hung.")
   }
 
   // The action comes from Invocation's parsing, so an option's value is never taken for it.
@@ -68,9 +70,9 @@ struct WaitMessagesTests {
   func commandShown(argv: [String], text: String) {
     let holder = holder("a", pid: 1, argv: argv, age: 5)
     #expect(
-      WaitMessages.waitingForSlot(holders: [holder], busy: 1, total: 1, now: now)
+      WaitMessages.waitingForSlot(holders: [holder], busy: 1, total: 1, ahead: 1, now: now)
         == "buildslot: waiting for a slot (1 of 1 busy), held by a (pid 1, \(text), 5 s). "
-        + "Queued, not hung.")
+        + "1 build ahead. Queued, not hung.")
   }
 
   @Test func waitingForMemory() {

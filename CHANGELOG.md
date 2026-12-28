@@ -20,6 +20,9 @@ rendered from this file, which is the curated summary. `### Internal` sections a
 
 - **The build queue is no longer in Settings.** The menu bar's build slots row opens Builds, and
   Settings › Build Slots keeps the switch, the limits and the other Mac.
+- **Waiting builds take their turn.** A free build slot goes to the build that has waited longest;
+  before, whichever looked first got it, and one could wait past 20 minutes while newer ones went
+  ahead. The line a waiting build prints says how many are ahead of it.
 
 ## [1.25.0] - 2026-12-26
 
