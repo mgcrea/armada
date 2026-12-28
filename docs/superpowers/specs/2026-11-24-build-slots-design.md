@@ -328,7 +328,8 @@ A new pane on the shared settings scaffold:
 - **Slots**: 1–8, default 2.
 - **Memory**: Off, Wait while critical, Wait while under pressure (default).
 - The PATH warning, and any refused install (a foreign `swift` in `~/.local/bin`).
-- A live list of holders and waiters (label, command, age, session when matched).
+- A live list of holders and waiters (label, command, age, session when matched). Moved to
+  Builds in the main window on 2026-12-27: it is state to watch, not a setting.
 - One line on the limits: Xcode's own builds and `xcrun swift` don't queue.
 
 The app writes `settings.json` (`{"version":1,"slots":2,"memoryRule":"warning",

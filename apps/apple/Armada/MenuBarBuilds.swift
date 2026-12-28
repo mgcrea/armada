@@ -9,7 +9,7 @@ import Foundation
 /// row of filled dots still says the slots are busy.
 ///
 /// **One ring for both kinds of wait.** Waiting for a slot and waiting on memory are a
-/// distinction the panel and Settings make; at 4.5pt it would be a third glyph to learn.
+/// distinction the Builds pane and session rows make; at 4.5pt it would be a third glyph to learn.
 ///
 /// Nothing at all while the queue is empty, rather than a reserved gap: the status item grows
 /// when a build starts and shrinks back when it ends, and that is the price of an idle menu bar

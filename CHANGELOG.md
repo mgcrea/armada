@@ -8,6 +8,19 @@ Releases are tagged `app-v<version>` the way the sibling repos are,
 with `app-v1.25.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
 
+## [Unreleased]
+
+### Added
+
+- **Builds, in the main window.** With Build Slots on, the sidebar lists Builds under Overview,
+  with a count of the builds waiting. The pane shows what is running and what is waiting, and a
+  click on a build opens the session that started it.
+
+### Changed
+
+- **The build queue is no longer in Settings.** The menu bar's build slots row opens Builds, and
+  Settings › Build Slots keeps the switch, the limits and the other Mac.
+
 ## [1.25.0] - 2026-12-26
 
 **Grok 2's weekly allowance, and steadier figures.** Armada reads plan usage from Grok Build 2 again, agents can ask for Antigravity's limits, and a run of fixes makes context, tokens and forecasts match what your sessions did.

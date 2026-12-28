@@ -101,13 +101,6 @@ final class CodexAccounts {
     isStarted = false
   }
 
-  var allSessions: [CodexSession] {
-    all.flatMap(\.sessions.sessions)
-      .sorted {
-        ($0.lastEventAt ?? .distantPast, $0.id) > ($1.lastEventAt ?? .distantPast, $1.id)
-      }
-  }
-
   /// Rescan every home now — the Codex half of what the popover asks for when it
   /// opens. The watchers coalesce, so a scan arriving mid-scan costs a flag.
   func refreshAll() {

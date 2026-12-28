@@ -9,8 +9,10 @@ nonisolated struct MonitoredEntry: Identifiable, Equatable, Sendable {
   let slot: Int?
   let record: SlotRecord
   let session: MatchCandidate?
+  /// The main window pane listing `session`; nil when there is none.
+  let pane: SidebarItem?
   var isHolding: Bool
-  /// A waiter while a slot stands free: what holds it back is memory, not the queue.
+  /// A waiter the memory rule holds back while a slot stands free, as the shims decide it.
   let waitsOnMemory: Bool
   /// Started under a `codex` process. With no session named, more than one Codex thread could
   /// own it, and it is still a Codex session's, not a terminal's.
@@ -103,7 +105,7 @@ final class BuildSlotMonitor {
   private func poll() async {
     let slots = BuildSlots.shared
     let next = await Self.read(
-      slotCount: slots.settings.slots, candidates: Self.liveCandidates())
+      settings: slots.settings, candidates: Self.liveCandidates())
     if holders != next.holders { holders = next.holders }
     if waiters != next.waiters { waiters = next.waiters }
     if pressure != next.pressure { pressure = next.pressure }
@@ -113,35 +115,54 @@ final class BuildSlotMonitor {
   /// `active_sessions.json` and the Antigravity CLI's presence locks name a pid; Codex names
   /// none, so its open threads are matched by cwd. Codex subagents are left out: they share
   /// their parent's cwd, and two candidates at one depth are a tie that names neither.
-  private static func liveCandidates() -> [MatchCandidate] {
-    let claude = Accounts.shared.allSessions.map {
-      MatchCandidate(
-        id: $0.id, vendor: "claude", pid: $0.registry.pid, cwd: $0.registry.cwd,
-        title: $0.displayName)
-    }
-    let codex = CodexAccounts.shared.allSessions
-      .filter { $0.state.isLive && !$0.isSubagent && !$0.meta.cwd.isEmpty }
-      .map {
-        MatchCandidate(
-          id: $0.id, vendor: "codex", pid: nil, cwd: $0.meta.cwd, title: $0.displayName)
+  private static func liveCandidates() -> [LiveCandidate] {
+    let claude = Accounts.shared.all.flatMap { account in
+      account.sessions.sessions.map {
+        LiveCandidate(
+          match: MatchCandidate(
+            id: $0.id, vendor: "claude", pid: $0.registry.pid, cwd: $0.registry.cwd,
+            title: $0.displayName), pane: .account(account.id))
       }
-    let grok = GrokAccounts.shared.all.flatMap(\.sessions.sessions).compactMap { session in
-      session.pid.map {
-        MatchCandidate(
-          id: session.id, vendor: "grok", pid: $0, cwd: session.summary.cwd,
-          title: session.displayName)
+    }
+    let codex = CodexAccounts.shared.all.flatMap { account in
+      account.sessions.sessions
+        .filter { $0.state.isLive && !$0.isSubagent && !$0.meta.cwd.isEmpty }
+        .map {
+          LiveCandidate(
+            match: MatchCandidate(
+              id: $0.id, vendor: "codex", pid: nil, cwd: $0.meta.cwd, title: $0.displayName),
+            pane: .codex(account.id))
+        }
+    }
+    let grok = GrokAccounts.shared.all.flatMap { account in
+      account.sessions.sessions.compactMap { session in
+        session.pid.map {
+          LiveCandidate(
+            match: MatchCandidate(
+              id: session.id, vendor: "grok", pid: $0, cwd: session.summary.cwd,
+              title: session.displayName), pane: .grok(account.id))
+        }
       }
     }
     // A pid only while an `agy` process holds the conversation's presence lock.
-    let antigravity = AntigravityAccounts.shared.all.flatMap(\.sessions.sessions).compactMap {
-      session in
-      session.pid.map {
-        MatchCandidate(
-          id: session.id, vendor: "antigravity", pid: $0, cwd: session.cwd,
-          title: session.displayName)
+    let antigravity = AntigravityAccounts.shared.all.flatMap { account in
+      account.sessions.sessions.compactMap { session in
+        session.pid.map {
+          LiveCandidate(
+            match: MatchCandidate(
+              id: session.id, vendor: "antigravity", pid: $0, cwd: session.cwd,
+              title: session.displayName), pane: .antigravity(account.id))
+        }
       }
     }
     return claude + codex + grok + antigravity
+  }
+
+  /// A session that could have started a build, and the pane that lists it. Found here, where
+  /// the accounts are being read anyway, so a row that opens its session observes none of them.
+  private nonisolated struct LiveCandidate: Sendable {
+    let match: MatchCandidate
+    let pane: SidebarItem
   }
 
   nonisolated struct Reading: Sendable {
@@ -155,18 +176,24 @@ final class BuildSlotMonitor {
   /// the shims run unqueued beside it: its records are nobody's to show, nor its files to delete.
   @concurrent
   private nonisolated static func read(
-    slotCount: Int, candidates: [MatchCandidate]
+    settings: BuildSlotSettings, candidates: [LiveCandidate]
   ) async -> Reading {
     let paths = BuildSlotPaths.standard()
     guard (try? paths.verifyDirectories()) != nil else {
       return Reading(holders: [], waiters: [], pressure: MemoryPressure.current())
     }
-    let state = QueueReader.read(paths, slotCount: slotCount, sweep: true)
+    let state = QueueReader.read(paths, slotCount: settings.slots, sweep: true)
+    let pressure = MemoryPressure.current()
+    // The shims' own rule, not "a slot is free": a waiter polls every half second, so one read
+    // just after a slot frees is about to take it, and memory has nothing to do with it.
+    let step = AcquirePolicy.decide(
+      state: state, settings: settings, pressure: pressure, waitedForSlot: 0, waitedForMemory: 0)
+    let memoryHolds = if case .waitForMemory = step { true } else { false }
     // A holder's cwd is resolved before it is recorded; a Codex thread's is as Codex wrote it,
     // which may be `/tmp/…` for `/private/tmp/…`.
     let resolvedCandidates = candidates.map { candidate in
-      var copy = candidate
-      if candidate.vendor == "codex" { copy.cwd = resolved(candidate.cwd) }
+      var copy = candidate.match
+      if copy.vendor == "codex" { copy.cwd = resolved(copy.cwd) }
       return copy
     }
     func entry(_ queued: QueueEntry, holding: Bool) -> MonitoredEntry {
@@ -176,17 +203,18 @@ final class BuildSlotMonitor {
         ancestors: ancestors, ancestorNames: names, holderCwd: queued.record.cwd,
         candidates: resolvedCandidates)
       let original = session.flatMap { match in
-        candidates.first { $0.id == match.id && $0.vendor == match.vendor }
+        candidates.first { $0.match.id == match.id && $0.match.vendor == match.vendor }
       }
       return MonitoredEntry(
-        id: queued.record.pid, slot: queued.slot, record: queued.record, session: original,
-        isHolding: holding, waitsOnMemory: !holding && !state.freeSlots.isEmpty,
+        id: queued.record.pid, slot: queued.slot, record: queued.record, session: original?.match,
+        pane: original?.pane,
+        isHolding: holding, waitsOnMemory: !holding && memoryHolds,
         viaCodex: names.contains("codex"))
     }
     return Reading(
       holders: state.holders.map { entry($0, holding: true) },
       waiters: state.waiters.map { entry($0, holding: false) },
-      pressure: MemoryPressure.current())
+      pressure: pressure)
   }
 
   private nonisolated static func resolved(_ path: String) -> String {

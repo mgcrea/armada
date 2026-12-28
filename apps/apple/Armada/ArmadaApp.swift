@@ -535,7 +535,7 @@ struct StatusMenu: View {
 }
 
 /// `Build slots 2/2 · 1 waiting`: slots held over slots, and the waiters when there are any.
-/// Drawn like a session row; a click opens Settings ▸ Build Slots, where the queue is listed.
+/// Drawn like a session row; a click opens the main window on Builds, where the queue is listed.
 private struct BuildSlotsPanelRow: View {
   @State private var buildSlots = BuildSlots.shared
   @State private var monitor = BuildSlotMonitor.shared
@@ -543,9 +543,9 @@ private struct BuildSlotsPanelRow: View {
   var body: some View {
     if buildSlots.isEnabled, !ScreenshotMode.isEnabled {
       Divider()
-      PanelRow(help: "Open Settings ▸ Build Slots") {
+      PanelRow(help: "Show the build queue in Armada") {
         MenuBarPanel.dismiss()
-        AppDelegate.shared?.showSettings(.buildSlots)
+        MainWindowRoute.shared.open(.builds)
       } label: {
         HStack(spacing: 6) {
           Image(systemName: "hammer")

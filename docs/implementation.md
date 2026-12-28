@@ -60,7 +60,8 @@ suite; what CI gates on is listed in the [README](../README.md#working-on-it).
   `Contents/Helpers/buildslot`, which takes a kernel file lock in the build's own process, so the
   queue works with Armada quit and a dead build never keeps its slot. A queued build says so on
   stderr (`buildslot: waiting for a slot …`), the session that started it shows `building` or
-  `waiting for a slot` on its row, and `armada_get_build_slots` reads the queue. The design is
+  `waiting for a slot` on its row, Builds in the main window lists the whole queue, and
+  `armada_get_build_slots` reads it. The design is
   [the spec](superpowers/specs/2026-11-24-build-slots-design.md).
 - **Settings** on `swift-support-kit`'s shared scaffold, with an About pane and the Help
   menu.
@@ -152,8 +153,9 @@ transcripts, separate rate limits.
 | `BuildSlot` (package) | `BuildSlotCore`, Foundation and Darwin only: which invocations queue (`Invocation`), the holder label, settings, the memory-pressure read, the slot record, the lock files and the reader every observer shares (`LockFile`, `LockProbe`, `QueueReader`), the acquire decision, the nesting rules, the stderr lines, the real-tool walk, the exit mapping, the shim installer, session matching and the `PATH` check. The `buildslot` executable over it: the shim path, `run`, `status`, `install` and `uninstall`. `swift test --package-path Packages/BuildSlot`, in `make -C apps/apple test` |
 | `buildslot` (Xcode target) | the same `main.swift` compiled against `BuildSlotCore`, copied to `Contents/Helpers` by an Embed Helpers phase, signed by the root Makefile's `sign` before the app |
 | `BuildSlots` | Settings ▸ Build Slots' state: the switch, `settings.json` at its fixed path, installing and removing the shims (Release bundle only), the login shell's `PATH` check |
-| `BuildSlotMonitor` | the queue as the app shows it: polls the lock folder off the main actor, matches each holder and waiter to a session (`SessionMatch`), feeds the rows, the popover line and the MCP bridge |
-| `BuildSlotsPane` | Settings ▸ Build Slots: the switch, Slots, Memory, the `PATH` warning and refused installs, the live queue, the line on what does not queue |
+| `BuildSlotMonitor` | the queue as the app shows it: polls the lock folder off the main actor, matches each holder and waiter to a session (`SessionMatch`), feeds the rows, the Builds pane, the popover line and the MCP bridge |
+| `BuildSlotsPane` | Settings ▸ Build Slots: the switch, Slots, Memory, the `PATH` warning and refused installs, whether the menu bar shows the queue, the line on what does not queue |
+| `BuildsPaneView` | the main window's Builds: what runs and what waits, each row opening its session. Listed while the switch is on or the queue holds anything, and not behind the licence, since the queue is not |
 | `BuildSlotBadge` | a session's build as caption text in its row (`building · 2 min`) and a line in its detail pane |
 | `BuildSlotsSnapshot` (package) | `armada_get_build_slots` and each session's `buildSlot` in `armada_get_fleet` and `armada_get_session`: what the monitor last read, handed over by `FleetBridge` in its own hop, in plain strings so `ArmadaMCP` never imports `BuildSlotCore` |
 

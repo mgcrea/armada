@@ -11,7 +11,7 @@ import SwiftUI
 /// token. Codex ids are absolute paths too, which is exactly why they carry a
 /// prefix: `~/.claude` and `~/.codex` are different rows and the stored string has
 /// to say which.
-enum SidebarItem: Hashable {
+nonisolated enum SidebarItem: Hashable, Sendable {
   case usage
   case account(String)
   case codex(String)
@@ -27,6 +27,8 @@ enum SidebarItem: Hashable {
   /// Every scheduled task on this Mac, read-only. Listed while there is a Codex home or the
   /// Claude app has scheduled tasks.
   case schedules
+  /// The machine-wide build queue. Listed while Queue builds is on or a build is in the queue.
+  case builds
   /// The voice conversation's questions and replies. Listed only while voice is on.
   case voice
 
@@ -39,6 +41,7 @@ enum SidebarItem: Hashable {
   private static let projectsToken = "projects"
   private static let skillsToken = "skills"
   private static let schedulesToken = "schedules"
+  private static let buildsToken = "builds"
   private static let voiceToken = "voice"
   private static let codexPrefix = "codex:"
   private static let grokPrefix = "grok:"
@@ -54,6 +57,7 @@ enum SidebarItem: Hashable {
     case .projects: Self.projectsToken
     case .skills: Self.skillsToken
     case .schedules: Self.schedulesToken
+    case .builds: Self.buildsToken
     case .voice: Self.voiceToken
     }
   }
@@ -67,6 +71,8 @@ enum SidebarItem: Hashable {
       self = .skills
     } else if stored == Self.schedulesToken {
       self = .schedules
+    } else if stored == Self.buildsToken {
+      self = .builds
     } else if stored == Self.voiceToken {
       self = .voice
     } else if stored.hasPrefix(Self.codexPrefix) {
@@ -91,6 +97,8 @@ struct MainWindowView: View {
   @State private var projects = ProjectStore.shared
   @State private var index = UsageIndex.shared
   @State private var schedules = SchedulesModel.shared
+  @State private var buildSlots = BuildSlots.shared
+  @State private var buildQueue = BuildSlotMonitor.shared
   @State private var monitor = EntitlementMonitor.shared
   /// The agent an account is being added for, while the sheet is up.
   @State private var addingAccount: NewAccount.Vendor?
@@ -105,6 +113,12 @@ struct MainWindowView: View {
   /// panel, which is why it is a named constant rather than a literal here.
   @AppStorage(SidebarItem.defaultsKey) private var storedAccount: String = ""
   @AppStorage(VoiceController.enabledKey) private var voiceEnabled = false
+
+  /// Whether Builds is the pane showing, which keeps its row when the queue empties.
+  ///
+  /// `@State` rather than a look at the stored selection, which outlives the launch: with
+  /// Queue builds off, the window would reopen on an empty Builds for good.
+  @State private var showingBuilds = false
 
   /// Whether the sidebar is showing.
   ///
@@ -127,6 +141,7 @@ struct MainWindowView: View {
       UpdateConsentCard()
       splitView
     }
+    .onChange(of: resolved == .builds, initial: true) { _, showing in showingBuilds = showing }
     .sheet(item: $addingAccount) { AddAccountSheet(vendor: $0) }
     // On the window, not on the panes that start or close sessions: a launch from the menu
     // bar panel, or one voice started, opens this window to show its failure, and the
@@ -168,6 +183,13 @@ struct MainWindowView: View {
             Label("Schedules", systemImage: "calendar.badge.clock")
               .badge(schedules.activeCount)
               .tag(SidebarItem.schedules)
+          }
+          // The badge counts builds waiting, not running: a full set of slots is the queue
+          // working, and what waits is what somebody opens this pane about.
+          if showsBuilds {
+            Label("Builds", systemImage: "hammer")
+              .badge(buildQueue.waiters.count)
+              .tag(SidebarItem.builds)
           }
           if voiceEnabled {
             Label("Voice", systemImage: "waveform")
@@ -228,8 +250,9 @@ struct MainWindowView: View {
       }
     } detail: {
       // The gate. Refused, the watchers hold nothing, so every pane below would
-      // be the empty state — which says "no agents found", and that is not true.
-      if !monitor.current.isEntitled {
+      // be the empty state — which says "no agents found", and that is not true. Builds is
+      // the exception: the queue runs without a licence, and so does what reads it.
+      if !monitor.current.isEntitled && resolved != .builds {
         LockedCard(compact: false)
       } else {
         switch resolved {
@@ -263,6 +286,8 @@ struct MainWindowView: View {
           SkillsPaneView()
         case .schedules:
           SchedulesPaneView()
+        case .builds:
+          BuildsPaneView()
         case .voice:
           VoiceConversationView()
         case nil:
@@ -316,6 +341,15 @@ struct MainWindowView: View {
   /// its tasks alone earn the row only once they are known to exist.
   private var showsSchedules: Bool { !codex.isEmpty || schedules.hasClaudeTasks }
 
+  /// A queue empties by itself, so with the switch off the row also stays
+  /// while its pane is the one showing: the last build ending must not move the window to
+  /// another pane under whoever is reading it.
+  private var showsBuilds: Bool {
+    guard !ScreenshotMode.isEnabled else { return false }
+    return buildSlots.isEnabled || !buildQueue.holders.isEmpty || !buildQueue.waiters.isEmpty
+      || showingBuilds
+  }
+
   /// Whether the ledger holds a skill use, built-ins included: the Skills row's condition.
   ///
   /// **Empty until the saved ledger loads at launch**, so a window opened that early on Skills
@@ -337,6 +371,7 @@ struct MainWindowView: View {
     case .projects: .projects
     case .skills where hasSkills: .skills
     case .schedules where showsSchedules: .schedules
+    case .builds where showsBuilds: .builds
     case .voice where voiceEnabled: .voice
     // A Codex home is a real fallback, not a consolation prize: someone may run
     // Codex and no Claude Code at all, and the window should open on their work.
