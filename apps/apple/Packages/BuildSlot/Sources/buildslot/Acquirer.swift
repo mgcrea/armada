@@ -78,7 +78,9 @@ enum Acquirer {
       case .waitForSlot, .waitForMemory:
         // Offer once, and only before registering a waiter: a handoff replaces this process, and
         // one the worker declines queues again from the start, which would cost a place held.
-        if case .waitForSlot = step, waiting == nil { offer?() }
+        // Never while a slot is free, even one left to an older waiter: the settings and the
+        // privacy page say a test leaves this Mac only when every slot is taken.
+        if case .waitForSlot = step, waiting == nil, state.freeSlots.isEmpty { offer?() }
         offer = nil
         if waiting == nil {
           do {
@@ -98,7 +100,7 @@ enum Acquirer {
             say(
               WaitMessages.waitingForSlot(
                 holders: state.holders.map(\.record), busy: settings.slots - state.freeSlots.count,
-                total: settings.slots, ahead: older.count, now: now))
+                total: settings.slots, ahead: state.olderWaiters(than: place).count, now: now))
           }
         }
 

@@ -254,12 +254,10 @@ struct BinaryTests {
     #expect(b.exitCode == 0)
   }
 
-  /// The worker is matched against `/usr/bin/swift` and runs its own, so a `swift` from
-  /// anywhere else on `PATH` has to wait for a slot here.
-  @Test func anotherToolchainIsNeverOfferedToTheWorker() throws {
-    let sandbox = Sandbox()
+  /// A copy of the tool beside an `overflow.py` that only says it was asked, with remote builds on.
+  private func binaryOfferingToAWorker(in sandbox: Sandbox) throws -> String {
     let files = FileManager.default
-    for folder in ["app/Helpers", "app/Resources", "toolchain"] {
+    for folder in ["app/Helpers", "app/Resources"] {
       try files.createDirectory(atPath: sandbox.path(folder), withIntermediateDirectories: true)
     }
     let binary = sandbox.path("app/Helpers/buildslot")
@@ -268,10 +266,42 @@ struct BinaryTests {
       to: URL(fileURLWithPath: sandbox.path("app/Resources/overflow.py")))
     try Data(#"{"enabled":true,"host":"mini","packages":[],"projects":[]}"#.utf8).write(
       to: URL(fileURLWithPath: sandbox.path("remote.json")))
+    sandbox.environment["ARMADA_BUILD_MODE"] = nil
+    return binary
+  }
+
+  /// A test leaves this Mac only when every slot is taken, not when a free one is left to an
+  /// older waiter.
+  @Test func aFreeSlotIsNeverOfferedToTheWorker() throws {
+    let sandbox = Sandbox()
+    let binary = try binaryOfferingToAWorker(in: sandbox)
+    let a = try holder("sleep 30", sandbox: sandbox)
+    let stopped = try waiter("exit 0", sandbox: sandbox)
+    try #require(until { isWaiting(stopped, in: sandbox) })
+    #expect(kill(stopped.pid, SIGSTOP) == 0)
+    kill(-a.pid, SIGKILL)
+    try #require(until { readStatus(sandbox)?.holders.isEmpty == true })
+    sandbox.environment["PATH"] = "/usr/bin:/bin"
+    // No package here, so the real `swift test` fails at once, on this Mac.
+    let run = Run(["--as", "swift", "test"], sandbox: sandbox, binary: binary)
+    #expect(until { run.poll() || run.stderr.contains("1 build ahead.") })
+    #expect(run.wait(timeout: 30))
+    #expect(!run.stdout.contains("offered"))
+    kill(stopped.pid, SIGCONT)
+    #expect(stopped.wait())
+  }
+
+  /// The worker is matched against `/usr/bin/swift` and runs its own, so a `swift` from
+  /// anywhere else on `PATH` has to wait for a slot here.
+  @Test func anotherToolchainIsNeverOfferedToTheWorker() throws {
+    let sandbox = Sandbox()
+    let files = FileManager.default
+    let binary = try binaryOfferingToAWorker(in: sandbox)
+    try files.createDirectory(
+      atPath: sandbox.path("toolchain"), withIntermediateDirectories: true)
     let swift = sandbox.path("toolchain/swift")
     try Data("#!/bin/sh\necho local\n".utf8).write(to: URL(fileURLWithPath: swift))
     try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: swift)
-    sandbox.environment["ARMADA_BUILD_MODE"] = nil
 
     let a = try holder("sleep 30", sandbox: sandbox)
     sandbox.environment["PATH"] = "/usr/bin:/bin"
