@@ -74,6 +74,8 @@ struct UnitCheck {
     transcriptHandover()
     transcriptArchive()
     storeFile()
+    usageHistoryStore()
+    usageHistory()
     messageHook()
     mouseChord()
     modifierHold()
@@ -6595,6 +6597,270 @@ struct UnitCheck {
       check("a folder that will not take the move leaves the store unreadable", false)
     }
     expectEqual("and the original where it was", try? Data(contentsOf: lockedFile), broken)
+  }
+
+  // MARK: - UsageHistoryStore
+
+  static func usageHistoryStore() {
+    section("UsageHistoryStore")
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appending(
+      path: "armada-history-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { try? fileManager.removeItem(at: root) }
+    func folder(_ name: String) -> URL { root.appending(path: name, directoryHint: .isDirectory) }
+    func sample(_ second: Int, _ w: Int? = 10) -> UsageSample {
+      UsageSample(t: Date(timeIntervalSince1970: 1_800_000_000 + Double(second)), h: nil, w: w)
+    }
+    func bytes(_ url: URL) -> Data? { try? Data(contentsOf: url) }
+    func write(_ text: String, _ url: URL) {
+      try? fileManager.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try? Data(text.utf8).write(to: url)
+    }
+    func add(_ text: String, _ url: URL) {
+      var data = bytes(url) ?? Data()
+      data.append(Data(text.utf8))
+      try? data.write(to: url)
+    }
+
+    // The point of it: a reading used to encode and replace every other one.
+    var store = UsageHistoryStore(folder: folder("plain"))
+    check("a folder with nothing in it is an empty history", store.load().samples.isEmpty)
+    let many = (0..<500).map { sample($0) }
+    store.fold(["/a": many])
+    store.drain()
+    let whole = bytes(store.fileURL)
+    store.append(sample(600), for: "/a")
+    store.append(sample(601, nil), for: "/b")
+    store.drain()
+    expectEqual("a reading leaves the whole file as it was", bytes(store.fileURL), whole)
+    check("and adds its own line only", (bytes(store.journalURL)?.count ?? .max) < 200)
+    var loaded = UsageHistoryStore(folder: folder("plain")).load()
+    expectEqual("the next launch reads both", loaded.samples["/a"], many + [sample(600)])
+    expectEqual("a new account's too", loaded.samples["/b"], [sample(601, nil)])
+    check("and asks for a fold", loaded.wantsFold)
+
+    // A fold cut off after the file and before the journal leaves the same readings in both.
+    let journal = bytes(store.journalURL) ?? Data()
+    store.fold(loaded.samples)
+    store.drain()
+    check("a fold drops the journal", bytes(store.journalURL) == nil)
+    check("and then there is nothing to fold", !store.load().wantsFold)
+    try? journal.write(to: store.journalURL)
+    expectEqual(
+      "a journal already folded adds nothing twice", store.load().samples, loaded.samples)
+
+    // An older Armada reads and writes the whole file only, and leaves the journal behind.
+    store = UsageHistoryStore(folder: folder("downgrade"))
+    store.fold(["/a": [sample(1), sample(9)]])
+    store.drain()
+    store.append(sample(5), for: "/a")
+    store.drain()
+    expectEqual(
+      "readings either side of the journal's come back in order",
+      store.load().samples["/a"], [sample(1), sample(5), sample(9)])
+
+    // A crash or a full disk part way through a line.
+    store = UsageHistoryStore(folder: folder("torn"))
+    store.append(sample(1), for: "/a")
+    store.drain()
+    add("\n{\"a\":\"/a\",\"t\":\"2027-", store.journalURL)
+    store.append(sample(3), for: "/a")
+    store.drain()
+    expectEqual(
+      "a line cut short costs itself and not the next", store.load().samples["/a"],
+      [sample(1), sample(3)])
+
+    // A fold that cannot write must leave the journal: it is the only copy.
+    let blocked = folder("blocked")
+    store = UsageHistoryStore(folder: blocked)
+    store.append(sample(1), for: "/a")
+    store.drain()
+    try? fileManager.createDirectory(at: store.fileURL, withIntermediateDirectories: true)
+    try? fileManager.createDirectory(
+      at: store.fileURL.appending(path: "x"), withIntermediateDirectories: true)
+    store.fold(["/a": [sample(1)]])
+    store.drain()
+    check("a fold that fails keeps the journal", bytes(store.journalURL) != nil)
+
+    // An append that fails is tried again with the next.
+    store = UsageHistoryStore(folder: folder("full"))
+    try? fileManager.createDirectory(at: store.journalURL, withIntermediateDirectories: true)
+    store.append(sample(1), for: "/a")
+    store.drain()
+    try? fileManager.removeItem(at: store.journalURL)
+    store.append(sample(2), for: "/a")
+    store.drain()
+    expectEqual(
+      "a reading that could not be written goes with the next one", store.load().samples["/a"],
+      [sample(1), sample(2)])
+
+    store.fold(["/a": [sample(1), sample(2)]])
+    store.append(sample(3), for: "/a")
+    check("clearing says it did", store.clear())
+    check(
+      "and has removed both files by then, with writes still queued",
+      bytes(store.fileURL) == nil && bytes(store.journalURL) == nil)
+    store.append(sample(4), for: "/a")
+    store.drain()
+    expectEqual(
+      "and recording goes on after it", store.load().samples["/a"], [sample(4)])
+
+    // Files from a build this one does not understand.
+    store = UsageHistoryStore(folder: folder("newer"))
+    write("{\"version\":2}", store.fileURL)
+    write("\n[1]\n[2]", store.journalURL)
+    loaded = store.load(now: Date(timeIntervalSince1970: 1_800_000_000))
+    expectEqual(
+      "files that do not decode are both set aside", loaded.setAside.map(\.lastPathComponent),
+      ["usage-history.json.bak-1800000000", "usage-history.journal.bak-1800000000"])
+
+    // A newer file this build could read, and would write back without what it added.
+    store = UsageHistoryStore(folder: folder("version"))
+    write("{\"version\":2,\"accounts\":{}}", store.fileURL)
+    expectEqual("a file with a newer version is set aside", store.load().setAside.count, 1)
+
+    // One line of another build's among this one's: the readings count, and the line is kept.
+    for (name, count) in [("foreign", 0), ("mixed", 1)] {
+      store = UsageHistoryStore(folder: folder(name))
+      store.fold(["/a": [sample(1)]])
+      if count > 0 { store.append(sample(2), for: "/a") }
+      store.drain()
+      add("\n{\"b\":\"/a\"}", store.journalURL)
+      let original = bytes(store.journalURL)
+      loaded = store.load()
+      expectEqual("\(name): this build's readings are read", loaded.samples["/a"]?.count, 1 + count)
+      expectEqual(
+        "\(name): and the journal is set aside whole", loaded.setAside.first.flatMap(bytes),
+        original)
+      check("\(name): then folded", loaded.wantsFold)
+    }
+
+    // A journal that cannot be moved protects itself and the whole file.
+    store = UsageHistoryStore(folder: folder("stuck"))
+    store.fold(["/a": [sample(1)]])
+    store.drain()
+    write("[1]", store.journalURL)
+    write("", store.journalURL.appendingPathExtension("bak-1800000000"))
+    let stuckWhole = bytes(store.fileURL)
+    check(
+      "a journal that cannot be moved is reported",
+      store.load(now: Date(timeIntervalSince1970: 1_800_000_000)).unreadable != nil)
+    store.append(sample(2), for: "/a")
+    store.drain()
+    expectEqual("an append leaves it", bytes(store.journalURL), Data("[1]".utf8))
+    store.fold(["/a": [sample(2)]])
+    store.drain()
+    expectEqual("a fold leaves it", bytes(store.journalURL), Data("[1]".utf8))
+    check("and clearing is refused", !store.clear())
+    expectEqual("so both are as they were", bytes(store.journalURL), Data("[1]".utf8))
+    expectEqual("the whole file too", bytes(store.fileURL), stuckWhole)
+
+    store = UsageHistoryStore(folder: folder("newer"))
+    // And one that cannot be moved either: the name is taken in the same second.
+    write("{\"version\":2}", store.fileURL)
+    loaded = store.load(now: Date(timeIntervalSince1970: 1_800_000_000))
+    check("one that cannot be moved is reported", loaded.unreadable != nil)
+    store.append(sample(1), for: "/a")
+    store.drain()
+    check("nothing is journalled beside it", bytes(store.journalURL) == nil)
+    store.fold(["/a": [sample(1)]])
+    store.drain()
+    check("and it is not deleted", !store.clear())
+    expectEqual(
+      "or written over", bytes(store.fileURL), Data("{\"version\":2}".utf8))
+  }
+
+  // MARK: - UsageHistory
+
+  static func usageHistory() {
+    section("UsageHistory")
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appending(
+      path: "armada-usage-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { try? fileManager.removeItem(at: root) }
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let day: TimeInterval = 24 * 60 * 60
+    func snapshot(_ date: Date) -> UsageSnapshot {
+      UsageSnapshot(
+        fiveHour: nil, sevenDay: UsageWindow(utilization: 10, resetsAt: nil), limits: [],
+        fetchedAt: date)
+    }
+    /// What the files hold, read as the next launch would.
+    func onDisk(_ folder: URL) -> [UsageSample] {
+      UsageHistoryStore(folder: folder).load().samples["/a"] ?? []
+    }
+    func exists(_ url: URL) -> Bool { fileManager.fileExists(atPath: url.path) }
+
+    // More readings than a fold waits for, before the saved month is read.
+    var folder = root.appending(path: "early", directoryHint: .isDirectory)
+    var files = UsageHistoryStore(folder: folder)
+    let month = (0..<50).map {
+      UsageSample(t: start.addingTimeInterval(Double($0)), h: nil, w: 1)
+    }
+    files.fold(["/a": month])
+    files.drain()
+    var history = UsageHistory(folder: folder)
+    let early = UsageHistoryStore.foldEvery + 5
+    for second in 0..<early {
+      history.record(
+        snapshot(start.addingTimeInterval(Double(1_000 + second))), for: "/a", now: start)
+    }
+    history.load(now: start.addingTimeInterval(10_000))
+    history.drain()
+    expectEqual(
+      "readings taken before the load do not write over the month",
+      history.samples["/a"]?.count, 50 + early)
+    expectEqual("on disk either", onDisk(folder).count, 50 + early)
+
+    // A fresh install, then the journal until a fold is due.
+    folder = root.appending(path: "fresh", directoryHint: .isDirectory)
+    files = UsageHistoryStore(folder: folder)
+    history = UsageHistory(folder: folder)
+    history.load(now: start)
+    history.record(snapshot(start), for: "/a", now: start)
+    history.drain()
+    check("the first reading makes the whole file", exists(files.fileURL))
+    for second in 1..<UsageHistoryStore.foldEvery {
+      history.record(snapshot(start.addingTimeInterval(Double(second))), for: "/a", now: start)
+    }
+    history.drain()
+    check("the next ones are journalled", exists(files.journalURL))
+    history.record(snapshot(start.addingTimeInterval(5_000)), for: "/a", now: start)
+    history.drain()
+    check("until there are enough to fold", !exists(files.journalURL))
+    expectEqual("and none is lost by it", onDisk(folder).count, UsageHistoryStore.foldEvery + 1)
+
+    history.clear()
+    let after = start.addingTimeInterval(6_000)
+    history.record(snapshot(after), for: "/a", now: after)
+    history.drain()
+    expectEqual("after a clear only what follows is there", onDisk(folder).map(\.t), [after])
+
+    // The privacy page says 30 days. An app left running on a quiet Mac never reaches the
+    // count, so the day is what takes old readings off the disk.
+    folder = root.appending(path: "quiet", directoryHint: .isDirectory)
+    history = UsageHistory(folder: folder)
+    history.load(now: start)
+    var oldest: TimeInterval = 0
+    for hour in stride(from: 0, to: 24 * 40, by: 8) {
+      let now = start.addingTimeInterval(Double(hour) * 3_600)
+      history.record(snapshot(now), for: "/a", now: now)
+      history.drain()
+      if let first = onDisk(folder).first { oldest = max(oldest, now.timeIntervalSince(first.t)) }
+    }
+    check("nothing on disk is ever older than 30 days", oldest <= 30 * day)
+    check("and it does keep four weeks", oldest >= 28 * day)
+
+    // And a launch takes them off even when there is no journal to fold.
+    folder = root.appending(path: "expired", directoryHint: .isDirectory)
+    files = UsageHistoryStore(folder: folder)
+    files.fold(["/a": month])
+    files.drain()
+    history = UsageHistory(folder: folder)
+    history.load(now: start.addingTimeInterval(40 * day))
+    history.drain()
+    check("a launch drops what has expired from the disk", onDisk(folder).isEmpty)
   }
 
   // MARK: - ClaudeTrust

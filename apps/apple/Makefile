@@ -257,6 +257,8 @@ UNIT_SRC := \
 	Armada/UsageUnavailable.swift \
 	Armada/UsageForecast.swift \
 	Armada/UsageChartSeries.swift \
+	Armada/UsageHistoryStore.swift \
+	Armada/UsageHistory.swift \
 	Armada/DayWeights.swift \
 	Armada/PaceProfile.swift \
 	Armada/ContextWindow.swift \

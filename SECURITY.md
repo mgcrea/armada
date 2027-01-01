@@ -85,7 +85,7 @@ Three properties, each of which is checkable rather than asserted:
   Codex automation's `automation.toml` when an agent saves or deletes a schedule over MCP while
   Allow writes is on (see In scope). Grok Build's folders, its `config.toml` aside, and
   `~/.gemini/antigravity-cli` are only read. Beyond those, the only things it writes anywhere are its own preferences; its usage history, saved projects
-  and token ledger (`usage-history.json`, `projects.json`, `usage-index.sqlite`) in Application
+  and token ledger (`usage-history.json` and `usage-history.journal`, `projects.json`, `usage-index.sqlite`) in Application
   Support; and a session startup script in its own temporary directory — beside which a
   supervisor session's MCP configuration, or an agent-started session's opening message, is
   written, readable by you alone. That session is told about Armada on its own command line;

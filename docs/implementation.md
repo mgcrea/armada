@@ -625,6 +625,11 @@ shows no usage bars and "No usage data yet" on the overview, and neither crashes
   tests take real locks in a temporary folder. The app target has no test bundle.
   `make license-check`, which runs a minted key through the real `License.swift`, needs the
   signing key, so it is not part of `make test` and runs in CI only where that secret exists.
+- **Armada works while nothing on screen changes.** Measured on 1.26.0, 2027-01-01: 5% of a core
+  on average over 3.7 days, 10 to 19% with agents working. `GrokWatcher`, `CodexWatcher` and
+  `AntigravityWatcher` scan everything again every 5 s and on file events, Grok's with two
+  stats for each session directory however old: its 12-hour cutoff is applied after them. The
+  process had also peaked at a 12.4 GB footprint (`vmmap -summary`), cause unknown.
 - **Folder discovery is not watched**: a config folder created while Armada is running does
   not appear until relaunch.
 - **The prefix breakdown describes a comparable session, not the watched one.** The panel's

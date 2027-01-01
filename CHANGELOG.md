@@ -8,6 +8,13 @@ Releases are tagged `app-v<version>` the way the sibling repos are,
 with `app-v1.26.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
 
+## [Unreleased]
+
+### Changed
+
+- **Recording usage writes far less to disk.** Each new reading is added on its own, where the
+  whole history file used to be written again every time.
+
 ## [1.26.0] - 2026-12-28
 
 **Builds take turns, in plain view.** With Build Slots on, the build that has waited longest now goes next, and a new Builds pane shows what is running, what is waiting, and the session behind each one.
