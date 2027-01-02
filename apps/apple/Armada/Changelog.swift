@@ -534,6 +534,18 @@ nonisolated enum Changelog {
         entries: [
           Entry(
             ordinal: 0,
+            headline: "Approve a repository once to send its builds to another Mac.",
+            body: [
+              "Adding a repository in Build Slots now covers its Xcode project and every Swift package inside it, in all its worktrees, including ones created later. A package added alone is covered in every worktree too.",
+            ]),
+          Entry(
+            ordinal: 1,
+            headline: "Repositories above 64 MiB can build on the other Mac.",
+            body: [
+              "Armada leaves out the folders that nothing in the build names, such as screenshots or a website, and prints which ones.",
+            ]),
+          Entry(
+            ordinal: 2,
             headline: "Recording usage writes far less to disk.",
             body: [
               "Each new reading is added on its own, where the whole history file used to be written again every time.",

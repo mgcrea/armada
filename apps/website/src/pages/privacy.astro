@@ -47,7 +47,7 @@ const LEAVES = [
   {
     what: "Remote builds",
     when: "When you connect a worker and enable remote builds in Build Slots.",
-    body: "Connect installs a worker on the Mac you choose over SSH. When all local slots are busy, eligible jobs can send command arguments, file names, hashes and changed files from approved folders, including uncommitted edits and untracked files Git does not ignore. The worker runs your code and keeps the source and build caches. Turning the feature off stops new transfers. Remove <code>~/.local/lib/armada/worker-v2</code> on the worker to delete its copies.",
+    body: "Connect installs a worker on the Mac you choose over SSH. When all local slots are busy, eligible jobs can send command arguments, file names, hashes and changed files from the folders and repositories you approve, in every Git worktree of them, including uncommitted edits and untracked files Git does not ignore. The worker runs your code and keeps the source and build caches. Turning the feature off stops new transfers. Remove <code>~/.local/lib/armada/worker-v2</code> on the worker to delete its copies.",
   },
   {
     what: "An update check",

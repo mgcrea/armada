@@ -12,6 +12,11 @@ rendered from this file, which is the curated summary. `### Internal` sections a
 
 ### Changed
 
+- **Approve a repository once to send its builds to another Mac.** Adding a repository in Build
+  Slots now covers its Xcode project and every Swift package inside it, in all its worktrees,
+  including ones created later. A package added alone is covered in every worktree too.
+- **Repositories above 64 MiB can build on the other Mac.** Armada leaves out the folders that
+  nothing in the build names, such as screenshots or a website, and prints which ones.
 - **Recording usage writes far less to disk.** Each new reading is added on its own, where the
   whole history file used to be written again every time.
 

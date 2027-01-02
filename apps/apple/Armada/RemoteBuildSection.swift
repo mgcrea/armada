@@ -155,8 +155,9 @@ final class RemoteBuildSetup {
   }
 }
 
-/// The two lists of folders that may be sent. Each entry is that exact folder: a package inside
-/// a listed repository, or a folder above one, is not covered by it.
+/// The two lists of folders that may be sent, each in every worktree of its repository
+/// (`approved` in `overflow.py`). A package covers itself alone. A repository covers its Xcode
+/// project and every package inside it.
 enum RemoteBuildFolderKind: CaseIterable {
   case package
   case project
@@ -164,7 +165,7 @@ enum RemoteBuildFolderKind: CaseIterable {
   var title: String {
     switch self {
     case .package: "Swift packages"
-    case .project: "Xcode repositories"
+    case .project: "Repositories"
     }
   }
 
@@ -180,7 +181,7 @@ enum RemoteBuildFolderKind: CaseIterable {
     case .package:
       "Choose standalone Swift packages: the folders holding Package.swift, with no dependency on a folder beside them."
     case .project:
-      "Choose the root folders of Git repositories that hold everything their Xcode project needs."
+      "Choose the root folders of Git repositories. Their Xcode project and every Swift package inside can be sent."
     }
   }
 
@@ -260,7 +261,7 @@ struct RemoteBuildSection: View {
       Text("Another Mac")
     } footer: {
       Text(
-        "Enter a trusted SSH alias that works without a password. Connect installs the worker and checks Xcode and Swift. The worker keeps a copy of the selected source and runs it as your SSH account. Check for secrets first, including uncommitted changes and untracked files that Git doesn't ignore."
+        "Enter a trusted SSH alias that works without a password. Connect installs the worker and checks Xcode and Swift. What you add is also sent from every other worktree of its repository, including new ones, as long as the folder you added exists. The worker keeps a copy of the selected source and runs it as your SSH account. Check for secrets first, including uncommitted changes and untracked files that Git doesn't ignore."
       )
     }
   }
@@ -317,7 +318,9 @@ private struct RemoteBuildFolderRow: View {
         Image(systemName: "minus.circle")
       }
       .buttonStyle(.borderless)
-      .help("Stop sending this folder")
+      .help(
+        "Remove this folder. It can still be sent if its repository, or its copy in another worktree, is listed."
+      )
       .accessibilityLabel("Remove \(displayPath)")
     }
   }

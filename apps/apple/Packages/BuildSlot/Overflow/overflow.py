@@ -92,11 +92,14 @@ def xcode_request(args, verify):
     return result
 
 
+SECRETS = (".key", ".pem", ".p12", ".env", ".mobileprovision", ".p8", ".cer", ".pfx",
+           ".provisionprofile")
+
+
 def xcode_input(name):
     parts = name.split("/")
     return (all(part and not part.startswith(".") and part != "xcuserdata" for part in parts)
-            and not name.lower().endswith((".key", ".pem", ".p12", ".env", ".mobileprovision",
-                                          ".p8", ".cer", ".pfx", ".provisionprofile")))
+            and not name.lower().endswith(SECRETS))
 
 
 def xcode_version():
@@ -127,7 +130,59 @@ def allowed(name):
     return (name in ("Package.swift", "Package.resolved") or
             (parts[0] in ("Sources", "Tests") and len(parts) > 1
              and all(p and not p.startswith(".") for p in parts)
-             and not name.lower().endswith((".key", ".pem", ".p12", ".env", ".mobileprovision"))))
+             and not name.lower().endswith(SECRETS)))
+
+
+def checkout(folder):
+    """The Git directory that `folder`'s worktrees share, and where `folder` sits in its own.
+
+    Read from the links Git keeps, not asked of Git, which takes a .git file at its word and can
+    rewrite the link back to match. A worktree counts only when its repository points back at it,
+    so a copied or forged .git cannot borrow another repository's approval.
+    """
+    top = next((p for p in (folder, *folder.parents) if os.path.lexists(p / ".git")), None)
+    if top is None:
+        raise ValueError("not in a Git repository")
+    git = top / ".git"
+    if git.is_dir():
+        common = git
+    else:
+        link = git.read_text()
+        if not link.startswith("gitdir: "):
+            raise ValueError("unknown Git link")
+        # Either path may be relative to the file's own folder. An absolute one replaces it.
+        entry = (top / link[len("gitdir: "):].rstrip("\n")).resolve(strict=True)
+        common = entry.parent.parent
+        if (entry.parent.name != "worktrees"
+                or (entry / (entry / "gitdir").read_text().rstrip("\n")).resolve() != git):
+            raise ValueError("not a worktree of its repository")
+    return common, folder.relative_to(top)
+
+
+def approved(root, folders, repositories=()):
+    """Whether `root` may be sent: an approved folder, or any folder of an approved repository.
+
+    Either counts in every worktree of the repository it was approved in. A repository is sent
+    without its hidden folders, so its approval does not reach a package inside one.
+    """
+    if str(root) in folders:
+        return True
+    try:
+        common, inside = checkout(root)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    if any(part.startswith(".") for part in inside.parts):
+        repositories = ()
+    for path, wanted in [*((p, inside) for p in folders), *((p, Path(".")) for p in repositories)]:
+        try:
+            # Approvals are stored resolved. One that is gone would be looked up in whatever
+            # repository is above it, and one that is now a link leads to another folder.
+            if (Path(path).resolve(strict=True) == Path(path)
+                    and checkout(Path(path)) == (common, wanted)):
+                return True
+        except (OSError, RuntimeError, ValueError):
+            continue
+    return False
 
 
 def open_input(path):
@@ -145,18 +200,89 @@ def open_input(path):
         os.close(directory)
 
 
-def snapshot(root, xcode=False):
+SOURCES = (".swift", ".h", ".hh", ".hpp", ".c", ".cc", ".cpp", ".cxx", ".m", ".mm", ".metal",
+           ".inc", ".pch", ".modulemap")
+SETTINGS = (".pbxproj", ".xcscheme", ".xctestplan", ".xcconfig", ".xcfilelist",
+            ".sh", ".bash", ".zsh", ".py", ".rb", ".pl")
+
+
+def named(path):
+    """The text of a file that can name what an Xcode build or its tests read, or nothing."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            return ""
+        if path.suffix not in SOURCES + SETTINGS:
+            with path.open("rb") as f:
+                if f.read(2) != b"#!":
+                    return ""
+        text = path.read_text(errors="replace")
+    except OSError:
+        return ""
+    if path.suffix in SOURCES:
+        # Includes, a manifest's dependencies and a test's fixtures are strings. Comments name more.
+        text = "\n".join(re.findall(r'"""[\s\S]*?"""|#"[^\n]*?"#|"[^"\n]*"', text))
+    # A project file holds a script on one line, where \n would read as a letter before a name.
+    return re.sub(r"\\[nrt]", " ", text)
+
+
+def needed(root, names, project):
+    """`names` without the folders beside `project` that nothing in the build names, and those.
+
+    Folders are weighed whole, where they leave the path down to the project: apps/website and
+    docs for apps/apple/App.xcodeproj, and apps/apple/Screenshots. One is kept when the project
+    names it, or a file in a folder already kept does. Loose files always are.
+    """
+    base = Path(project).parent.parts
+    folders, queue = {}, []
+    for name in names:
+        parts = name.split("/")
+        depth = 0
+        while depth < len(base) and depth < len(parts) - 1 and parts[depth] == base[depth]:
+            depth += 1
+        if depth == len(parts) - 1:
+            queue.append(name)
+        else:
+            folders.setdefault("/".join(parts[:depth+1]), []).append(name)
+    kept = list(queue)
+    queue += folders.get(project, [])
+    kept += folders.pop(project, [])
+    while queue:
+        text = "\n".join(named(root / name) for name in queue)
+        queue = []
+        for folder in list(folders):
+            last = folder.rsplit("/", 1)[-1]
+            # Anything else may be escaped in a project or a script, so such a folder is kept.
+            plain = re.fullmatch(r"[\w.+-]+", last, re.ASCII)
+            # After a dot it is an identifier, as in com.example.App.screenshots, not a path.
+            start = r"(?:(?<![\w.-])|(?<=-[ILF])|(?<=-isystem))"
+            if not plain or re.search(rf"{start}{re.escape(last)}(?![\w-])", text, re.I):
+                queue += folders.pop(folder)
+        kept += queue
+    return kept, sorted(folders)
+
+
+def size(path):
+    try:
+        return path.lstat().st_size
+    except OSError:
+        return 0
+
+
+def snapshot(root, xcode=False, project=None):
+    """The files to send, and the folders left out to fit them under the limit."""
     if any(os.getenv(k) for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")):
         raise ValueError("custom Git checkout")
     names = sp.check_output(["/usr/bin/git", "ls-files", "-z", "--cached", "--others",
                              "--exclude-standard", "--", "."], cwd=root)
-    files, size = {}, 0
-    for raw in names.split(b"\0"):
-        if not raw:
-            continue
-        name = raw.decode()
-        if xcode and (name.startswith(".") or "/." in name or "xcuserdata" in name.split("/")):
-            continue
+    names = [raw.decode() for raw in names.split(b"\0") if raw]
+    left_out = []
+    if xcode:
+        names = [name for name in names if not (
+            name.startswith(".") or "/." in name or "xcuserdata" in name.split("/"))]
+        if project and sum(size(root / name) for name in names) > LIMIT:
+            names, left_out = needed(root, names, project)
+    files, total = {}, 0
+    for name in names:
         path = root / name
         if not path.is_relative_to(root) or ".." in path.parts or path.resolve() != path or path.is_symlink():
             raise ValueError("linked inputs")
@@ -166,16 +292,16 @@ def snapshot(root, xcode=False):
             raise ValueError("unsupported package layout")
         with open_input(path) as f:
             info = os.fstat(f.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT - size:
+            if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT - total:
                 raise ValueError("unsupported input or snapshot over 64 MiB")
             data = f.read(info.st_size + 1)
             if len(data) != info.st_size or os.fstat(f.fileno()).st_mtime_ns != info.st_mtime_ns:
                 raise ValueError("input changed during snapshot")
-            size += len(data)
+            total += len(data)
             files[name] = (data, info.st_mode & 0o111)
     if not xcode and "Package.swift" not in files:
         raise ValueError("missing manifest")
-    return files
+    return files, left_out
 
 
 def version():
@@ -210,25 +336,24 @@ def client(binary, config, tool, args):
         if xcode:
             filters = xcode_request(args, os.getenv("ARMADA_BUILD_MODE") == "verify")
             root = Path.cwd().resolve()
-            while str(root) not in settings["projects"]:
-                if root.parent == root or (root / ".git").exists():
-                    raise ValueError("unapproved repository")
+            while not (root / ".git").exists():
+                if root.parent == root:
+                    raise ValueError("expected a Git root")
                 root = root.parent
-            if not (root / ".git").exists():
-                raise ValueError("expected a Git root")
+            if not approved(root, settings["projects"]):
+                raise ValueError("unapproved repository")
             relative = str(Path.cwd().resolve().relative_to(root))
+            project = str(Path(relative) / filters[filters.index("-project")+1])
         else:
             root, filters = request(args)
-            if str(root) not in settings["packages"]:
+            if not approved(root, settings["packages"], settings["projects"]):
                 raise ValueError("unapproved package")
-            relative = "."
+            relative, project = ".", None
         if os.environ.get("TOOLCHAINS") or os.environ.get("DEVELOPER_DIR"):
             raise ValueError("custom toolchain")
-        files = snapshot(root, xcode)
-        if xcode:
-            project = filters[filters.index("-project")+1]
-            if str(Path(relative) / project / "project.pbxproj") not in files:
-                raise ValueError("missing Xcode project")
+        files, left_out = snapshot(root, xcode, project)
+        if xcode and project + "/project.pbxproj" not in files:
+            raise ValueError("missing Xcode project")
         manifest = {n: [digest(b), mode] for n, (b, mode) in files.items()}
         key = digest((os.uname().nodename + ":" + str(root)).encode())
         hello = [2, key, version(), tool, relative, filters, manifest,
@@ -247,6 +372,9 @@ def client(binary, config, tool, args):
             if not isinstance(remote, str) or not remote.startswith("/"):
                 raise ValueError("worker unavailable")
             print(f"[armada] {host} · synced {len(missing)} files", file=sys.stderr)
+            if left_out:
+                print(f"[armada] not sent, to stay under {LIMIT >> 20} MiB: {', '.join(left_out)}",
+                      file=sys.stderr)
             # Once the start byte may have reached SSH, never replay the test locally.
             signal.alarm(0)
             committed = True
@@ -254,7 +382,11 @@ def client(binary, config, tool, args):
             for line in ssh.stdout:
                 sys.stdout.buffer.write(line.replace(remote.encode(), os.fsencode(root)))
                 sys.stdout.buffer.flush()
-            return ssh.wait()
+            code = ssh.wait()
+            if code and left_out:
+                print("[armada] If this failed for want of a folder that was not sent, run it "
+                      "again with ARMADA_BUILD_MODE=local.", file=sys.stderr)
+            return code
     # RuntimeError is what Path.resolve() raises on a link that loops.
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, sp.SubprocessError) as error:
         signal.alarm(0)

@@ -26,8 +26,8 @@ Three properties, each of which is checkable rather than asserted:
   or token sent, and nothing else ever starts either. The third is [remote builds](apps/apple/Packages/BuildSlot/Overflow/README.md).
   Connect installs a private helper over SSH using your existing trusted host configuration.
   When enabled, eligible jobs send arguments, file names, hashes and changed source files
-  from approved folders, including nonignored untracked files. The SSH account runs that
-  code and retains sources and caches. Disable the switch to stop new transfers.
+  from approved folders and repositories, in every Git worktree of them, including nonignored
+  untracked files. The SSH account runs that code and retains sources and caches. Disable the switch to stop new transfers.
   `make audit` checks the bundled worker against its source. Its native checks cover
   every Mach-O swept for URL loading, DNS and TLS symbols, with Sparkle allowed exactly the
   three URL-loading classes it was measured to use and the constant its download progress
