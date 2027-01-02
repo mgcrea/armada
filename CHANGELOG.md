@@ -5,10 +5,12 @@ Notable changes to this repository. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases are tagged `app-v<version>` the way the sibling repos are,
-with `app-v1.26.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
+with `app-v1.27.0` being the newest. Both the GitHub release notes and the Sparkle update dialog are
 rendered from this file, which is the curated summary. `### Internal` sections are left out of both.
 
-## [Unreleased]
+## [1.27.0] - 2027-01-02
+
+**Approve a repository once, build it on another Mac.** When your build slots are full, Armada can now send tests from any worktree of a repository you approved, and large repositories go without the folders a build never names.
 
 ### Changed
 
